@@ -127,6 +127,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _loadingVehicles = false;
   bool _loadingWallet = false;
   int? _driverWalletBalanceMinor;
+  List<Map<String, dynamic>> _driverWalletEntries = [];
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
 
@@ -238,6 +239,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                 online: _driverOnline,
                 loadingVehicles: _loadingVehicles || _loadingWallet || _changingPresence,
                 walletBalanceMinor: _driverWalletBalanceMinor,
+                walletEntries: _driverWalletEntries,
                 vehicles: _driverVehicles
                     .where((vehicle) => vehicle['approvalStatus'] == 'approved')
                     .toList(growable: false),
@@ -308,7 +310,13 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       if (balance == null || balance < 0) {
         throw const FormatException('Invalid driver wallet balance.');
       }
-      if (mounted) setState(() => _driverWalletBalanceMinor = balance);
+      final entries = await widget.gateway.driverWalletLedger();
+      if (mounted) {
+        setState(() {
+          _driverWalletBalanceMinor = balance;
+          _driverWalletEntries = entries;
+        });
+      }
     } catch (_) {
       if (mounted) _showMessage(AppLocalizations.of(context)!.walletLoadFailed);
     } finally {
@@ -557,6 +565,7 @@ class _DriverStatusCard extends StatelessWidget {
     required this.online,
     required this.loadingVehicles,
     required this.walletBalanceMinor,
+    required this.walletEntries,
     required this.vehicles,
     required this.selectedVehicleId,
     required this.onVehicleChanged,
@@ -566,6 +575,7 @@ class _DriverStatusCard extends StatelessWidget {
   final bool online;
   final bool loadingVehicles;
   final int? walletBalanceMinor;
+  final List<Map<String, dynamic>> walletEntries;
   final List<Map<String, dynamic>> vehicles;
   final String? selectedVehicleId;
   final ValueChanged<String?> onVehicleChanged;
@@ -589,6 +599,26 @@ class _DriverStatusCard extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
+            Text(
+              l10n.walletMovements,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            if (walletEntries.isEmpty)
+              Text(l10n.noWalletMovements)
+            else
+              ...walletEntries.map((entry) {
+                final direction = entry['direction']?.toString() ?? '';
+                final amountRaw = entry['amountMinor'];
+                final amount = amountRaw is num ? amountRaw.toInt() : int.tryParse(amountRaw?.toString() ?? '') ?? 0;
+                final prefix = direction == 'credit' ? '+' : direction == 'debit' ? '−' : '';
+                final event = entry['eventType']?.toString() ?? 'wallet_entry';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('$event · $prefix${formatTryMinor(amount)}'),
+                );
+              }),
+            const SizedBox(height: 12),
             Row(
               children: [
                 Icon(
