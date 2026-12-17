@@ -42,5 +42,17 @@
   "currentLocation": "Current location",
   "locationDisclosure": "Location permission is needed to find nearby taxis and share your position during a trip. Your location is used only while the relevant feature is active.",
   "cancel": "Cancel",
-  "continueAction": "Continue"
+  "continueAction": "Continue",
+  "signInTitle": "Sign in with your phone number",
+  "signInSubtitle": "We will send a one-time verification code to your phone.",
+  "phoneNumber": "Phone number (international format)",
+  "sendOtp": "Send verification code",
+  "verificationCode": "6-digit verification code",
+  "verifyAndContinue": "Verify and continue",
+  "otpSent": "If the code was delivered, enter it below.",
+  "changePhone": "Change phone number",
+  "authUnavailable": "Your session could not be verified. Check your connection and try again.",
+  "authRequestFailed": "The verification code could not be sent. Check the server and SMS configuration.",
+  "authVerifyFailed": "The code could not be verified. Check it and try again.",
+  "apiConfigurationRequired": "The application server address is not configured. Set API_BASE_URL and rebuild the application."
 }
