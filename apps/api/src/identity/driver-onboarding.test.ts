@@ -27,7 +27,10 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
       }
       if (sql.includes("FROM vehicles WHERE driver_user_id")) return { rows: [{}], rowCount: 1 };
       if (sql.includes("INSERT INTO vehicles")) return { rows: [{ id: "vehicle-1" }], rowCount: 1 };
+      if (sql.includes("FROM driver_document_upload_intents")) return { rows: [{ id: "intent-1", application_id: "application-1", document_type: "identity", expected_content_type: "application/pdf", maximum_size_bytes: 2048, expires_at: new Date(now.getTime() + 300_000), status: "issued" }], rowCount: 1 };
+      if (sql.includes("SELECT 1 FROM driver_applications WHERE id = $1")) return { rows: [{}], rowCount: 1 };
       if (sql.includes("INSERT INTO driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
+      if (sql.includes("SELECT id::text FROM driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     },
     release: () => undefined,
@@ -36,6 +39,8 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
     connect: async () => client,
     query: async (sql: string) => {
       calls.push(sql);
+      if (sql.includes("SELECT id::text FROM driver_applications")) return { rows: [{ id: "application-1" }], rowCount: 1 };
+      if (sql.includes("INSERT INTO driver_document_upload_intents")) return { rows: [], rowCount: 1 };
       return { rows: [{}], rowCount: 1 };
     },
   } as unknown as Pool;
