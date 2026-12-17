@@ -141,7 +141,7 @@ class _PassengerServiceFeeAdminSheetState extends State<PassengerServiceFeeAdmin
   }
 
   int? _parseTryAmount(String value) {
-    final match = RegExp(r'^(\\d{1,9})(?:[,.](\\d{1,2}))?$').firstMatch(value.trim());
+    final match = RegExp(r'^(\d{1,9})(?:[,.](\d{1,2}))?$').firstMatch(value.trim());
     if (match == null) return null;
     final lira = int.tryParse(match.group(1)!);
     final fraction = int.tryParse((match.group(2) ?? '').padRight(2, '0'));
@@ -151,7 +151,7 @@ class _PassengerServiceFeeAdminSheetState extends State<PassengerServiceFeeAdmin
   }
 
   int? _parseVatRate(String value) {
-    final match = RegExp(r'^(\\d{1,3})(?:[,.](\\d{1,2}))?$').firstMatch(value.trim());
+    final match = RegExp(r'^(\d{1,3})(?:[,.](\d{1,2}))?$').firstMatch(value.trim());
     if (match == null) return null;
     final whole = int.tryParse(match.group(1)!);
     final fraction = int.tryParse((match.group(2) ?? '').padRight(2, '0'));
