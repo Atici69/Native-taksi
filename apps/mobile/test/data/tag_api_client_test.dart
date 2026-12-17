@@ -202,6 +202,23 @@ void main() {
     client.close();
   });
 
+  test('invalid refresh token clears the stored session', () async {
+    final store = FakeTokenStore();
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async {
+        return http.Response(jsonEncode({'error': 'unauthorized'}), 401);
+      }),
+    );
+
+    await expectLater(client.currentUser(), throwsA(isA<ApiException>()));
+    expect(store.cleared, isTrue);
+    expect(store.access, isNull);
+    expect(store.refresh, isNull);
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
