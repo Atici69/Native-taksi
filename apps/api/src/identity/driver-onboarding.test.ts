@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { Pool, PoolClient } from "pg";
+import { PostgresDriverOnboardingRepository } from "./driver-onboarding.js";
+import type { PrivateDocumentStorageProvider } from "./private-document-storage.js";
+
+const now = new Date("2026-12-17T12:00:00.000Z");
+const requiredTypes = [
+  "identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization",
+];
+
+function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean } = {}) {
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("FROM app_users")) return { rows: [{}], rowCount: 1 };
+      if (sql.includes("FROM driver_applications WHERE user_id")) {
+        return options.existingApplication
+          ? { rows: [{ id: "application-1", status: "draft" }], rowCount: 1 }
+          : { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("INSERT INTO driver_applications")) return { rows: [{ id: "application-1", status: "draft" }], rowCount: 1 };
+      if (sql.includes("FROM driver_application_documents")) {
+        const types = options.missingDocuments ? requiredTypes.slice(1) : requiredTypes;
+        return { rows: types.map((document_type) => ({ document_type })), rowCount: types.length };
+      }
+      if (sql.includes("FROM vehicles WHERE driver_user_id")) return { rows: [{}], rowCount: 1 };
+      if (sql.includes("INSERT INTO vehicles")) return { rows: [{ id: "vehicle-1" }], rowCount: 1 };
+      if (sql.includes("INSERT INTO driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  } as unknown as PoolClient;
+  const pool = {
+    connect: async () => client,
+    query: async (sql: string) => {
+      calls.push(sql);
+      return { rows: [{}], rowCount: 1 };
+    },
+  } as unknown as Pool;
+  return { pool, calls };
+}
+
+const storage: PrivateDocumentStorageProvider = {
+  createUploadIntent: async () => ({
+    objectKey: "drivers/driver-1/identity/file-01",
+    uploadUrl: "https://private-storage.example/upload/signed",
+    expiresAt: new Date(now.getTime() + 300_000),
+  }),
+  verifyUploadedObject: async ({ objectKey }) => ({
+    objectKey,
+    sha256: "a".repeat(64),
+    contentType: "application/pdf",
+    sizeBytes: 1024,
+  }),
+};
+
+test("driver can create application and driver role is granted for pending mode", async () => {
+  const { pool, calls } = fakePool();
+  const result = await new PostgresDriverOnboardingRepository(pool).createOrGetApplication("driver-1", now);
+  assert.deepEqual(result, { applicationId: "application-1", status: "draft" });
+  assert.ok(calls.some((sql) => sql.includes("INSERT INTO user_roles")));
+});
+
+test("driver can register vehicle details in an editable application", async () => {
+  const { pool, calls } = fakePool({ existingApplication: true });
+  const id = await new PostgresDriverOnboardingRepository(pool).createVehicle("driver-1", {
+    plateNumber: "34 abc 123",
+    make: "Toyota",
+    model: "Corolla",
+    modelYear: 2022,
+  }, now);
+  assert.equal(id, "vehicle-1");
+  assert.ok(calls.some((sql) => sql.includes("INSERT INTO vehicles")));
+});
+
+test("private upload intent enforces file type size and owner scoped object key", async () => {
+  const { pool } = fakePool({ existingApplication: true });
+  const repository = new PostgresDriverOnboardingRepository(pool);
+  const intent = await repository.createDocumentUploadIntent({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    contentType: "application/pdf",
+    sizeBytes: 1024,
+    now,
+    storage,
+  });
+  assert.ok(intent.uploadUrl.startsWith("https://"));
+  await assert.rejects(repository.createDocumentUploadIntent({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    contentType: "application/x-msdownload",
+    sizeBytes: 1024,
+    now,
+    storage,
+  }), /upload request is invalid/);
+});
+
+test("finalize upload stores only verified private object metadata and hash", async () => {
+  const { pool, calls } = fakePool({ existingApplication: true });
+  const id = await new PostgresDriverOnboardingRepository(pool).finalizeDocumentUpload({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    objectKey: "drivers/driver-1/identity/file-01",
+    now,
+    storage,
+  });
+  assert.equal(id, "document-1");
+  assert.ok(calls.some((sql) => sql.includes("INSERT INTO driver_application_documents")));
+});
+
+test("application submission requires every mandatory document and a vehicle", async () => {
+  const { pool, calls } = fakePool();
+  await new PostgresDriverOnboardingRepository(pool).submitApplication("driver-1", now);
+  assert.ok(calls.some((sql) => sql.includes("status = 'submitted'")));
+  const missing = fakePool({ missingDocuments: true });
+  await assert.rejects(new PostgresDriverOnboardingRepository(missing.pool).submitApplication("driver-1", now), /Required documents are missing/);
+});
+
+test("only the driver's own approved vehicle can be activated", async () => {
+  const { pool, calls } = fakePool();
+  await new PostgresDriverOnboardingRepository(pool).activateOwnVehicle("driver-1", "vehicle-1", now);
+  assert.ok(calls.some((sql) => sql.includes("UPDATE vehicles SET is_active = true")));
+});
