@@ -200,5 +200,3 @@ test("approved driver role can register vehicle through onboarding endpoint", as
   assert.equal(response.statusCode, 201);
   await app.close();
 });
-
-}
