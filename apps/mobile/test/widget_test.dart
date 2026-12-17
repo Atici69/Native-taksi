@@ -177,7 +177,10 @@ void main() {
     expect(find.text('Yeni yolculuk talebi'), findsOneWidget);
     expect(find.text('Alım noktasına uzaklık: 450 m'), findsOneWidget);
 
-    await tester.tap(find.text('Kabul et'));
+    final acceptButton = find.byType(FilledButton).last;
+    await tester.ensureVisible(acceptButton);
+    await tester.pump();
+    await tester.tap(acceptButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(gateway.acceptedRideId, 'ride-1');
