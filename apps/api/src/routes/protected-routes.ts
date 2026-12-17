@@ -187,10 +187,11 @@ export async function registerProtectedRoutes(
     const parsed = tariffDraftSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
     try {
+      const { effectiveUntil, ...draftFields } = parsed.data;
       const id = await dependencies.tariffs.createDraft({
-        ...parsed.data,
+        ...draftFields,
         effectiveFrom: new Date(parsed.data.effectiveFrom),
-        ...(parsed.data.effectiveUntil ? { effectiveUntil: new Date(parsed.data.effectiveUntil) } : {}),
+        ...(effectiveUntil ? { effectiveUntil: new Date(effectiveUntil) } : {}),
       }, user.userId);
       return reply.code(201).send({ tariffId: id, status: "draft" });
     } catch {
