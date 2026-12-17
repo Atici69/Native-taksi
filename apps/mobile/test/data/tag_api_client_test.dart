@@ -60,6 +60,32 @@ void main() {
     client.close();
   });
 
+  test('ride request sends optional destination coordinates separately from pickup', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({'rideId': 'ride-with-destination'}), 201);
+      }),
+    );
+
+    await client.requestRide(
+      pickupLatitude: 41.0,
+      pickupLongitude: 29.0,
+      destinationLatitude: 41.1,
+      destinationLongitude: 29.1,
+      idempotencyKey: 'ride-destination-001',
+    );
+
+    final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+    expect(body['pickup'], {'latitude': 41.0, 'longitude': 29.0});
+    expect(body['destination'], {'latitude': 41.1, 'longitude': 29.1});
+    expect(captured!.headers['idempotency-key'], 'ride-destination-001');
+    client.close();
+  });
+
   test('OTP request returns the server challenge ID and selected language', () async {
     http.Request? captured;
     final client = TagApiClient(
