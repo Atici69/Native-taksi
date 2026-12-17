@@ -130,8 +130,13 @@ class LocationService {
     if (permission == LocationPermissionState.denied) {
       permission = await _gateway.requestPermission();
     }
-    if (permission == LocationPermissionState.denied ||
-        permission == LocationPermissionState.deniedForever) {
+    if (permission == LocationPermissionState.deniedForever) {
+      throw const LocationServiceException(
+        'Location permission was denied permanently.',
+        code: 'location_permission_denied_forever',
+      );
+    }
+    if (permission == LocationPermissionState.denied) {
       throw const LocationServiceException(
         'Location permission was not granted.',
         code: 'location_permission_denied',
