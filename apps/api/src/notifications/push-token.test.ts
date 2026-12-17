@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { PostgresNotificationRepository } from "./postgres-notification-repository.js";
 
 function fakePool() {
-  const calls: Array<{ sql: string; values?: unknown[] }> = [];
+  const calls: Array<{ sql: string; values: unknown[] | undefined }> = [];
   const pool = {
     query: async (sql: string, values?: unknown[]) => {
       calls.push({ sql, values });
