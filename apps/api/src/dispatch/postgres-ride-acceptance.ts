@@ -12,6 +12,22 @@ export interface AcceptedRide {
 export class PostgresRideDispatchRepository {
   constructor(private readonly pool: Pool) {}
 
+  async dispatchPendingRides(now: Date, batchSize = 25): Promise<number> {
+    if (!Number.isFinite(now.getTime()) || !Number.isInteger(batchSize) ||
+      batchSize < 1 || batchSize > 100) {
+      throw new TypeError("Dispatch worker batch is invalid.");
+    }
+    const pending = await this.pool.query<{ id: string }>(
+      "SELECT id::text FROM rides WHERE status = 'requested' AND dispatch_expires_at > $1 ORDER BY requested_at ASC LIMIT $2",
+      [now, batchSize],
+    );
+    let createdOffers = 0;
+    for (const ride of pending.rows) {
+      createdOffers += await this.createOffersForRide(ride.id, now);
+    }
+    return createdOffers;
+  }
+
   async createOffersForRide(rideId: string, now: Date, maxDrivers = 20): Promise<number> {
     if (!rideId.trim() || !Number.isFinite(now.getTime()) ||
       !Number.isInteger(maxDrivers) || maxDrivers < 1 || maxDrivers > 50) {
