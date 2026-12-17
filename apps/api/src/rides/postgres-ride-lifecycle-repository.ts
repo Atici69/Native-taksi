@@ -31,8 +31,8 @@ export class PostgresRideLifecycleRepository {
     try {
       await client.query("BEGIN");
       const prior = await client.query(
-        "SELECT 1 FROM ride_events WHERE ride_id = $1 AND idempotency_key = $2 AND next_status = 'driver_arrived'",
-        [input.rideId, input.idempotencyKey],
+        "SELECT 1 FROM ride_events WHERE ride_id = $1 AND idempotency_key = $2 AND next_status = 'driver_arrived' AND actor_user_id = $3",
+        [input.rideId, input.idempotencyKey, input.authenticatedDriverId],
       );
       if (prior.rowCount === 1) {
         await client.query("COMMIT");
@@ -71,8 +71,8 @@ export class PostgresRideLifecycleRepository {
     try {
       await client.query("BEGIN");
       const prior = await client.query(
-        "SELECT 1 FROM ride_events WHERE ride_id = $1 AND idempotency_key = $2 AND next_status = 'in_progress'",
-        [input.rideId, input.idempotencyKey],
+        "SELECT 1 FROM ride_events WHERE ride_id = $1 AND idempotency_key = $2 AND next_status = 'in_progress' AND actor_user_id = $3",
+        [input.rideId, input.idempotencyKey, input.authenticatedDriverId],
       );
       if (prior.rowCount === 1) {
         await client.query("COMMIT");
@@ -127,8 +127,8 @@ export class PostgresRideLifecycleRepository {
     try {
       await client.query("BEGIN");
       const prior = await client.query(
-        "SELECT 1 FROM ride_events WHERE ride_id = $1 AND idempotency_key = $2 AND next_status = 'cancelled'",
-        [input.rideId, input.idempotencyKey],
+        "SELECT 1 FROM ride_events WHERE ride_id = $1 AND idempotency_key = $2 AND next_status = 'cancelled' AND actor_user_id = $3",
+        [input.rideId, input.idempotencyKey, input.authenticatedActorId],
       );
       if (prior.rowCount === 1) {
         await client.query("COMMIT");
