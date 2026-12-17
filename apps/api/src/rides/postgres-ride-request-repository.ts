@@ -42,6 +42,7 @@ export class PostgresRideRequestRepository {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["ride-key:" + input.idempotencyKey]);
       const role = await client.query(
         "SELECT 1 FROM user_roles WHERE user_id = $1 AND role = 'passenger' LIMIT 1",
         [input.authenticatedPassengerId],
@@ -57,8 +58,8 @@ export class PostgresRideRequestRepository {
         pickup_distance: string;
         destination_matches: boolean;
       }>(
-        "SELECT id::text, passenger_user_id::text, requested_at, dispatch_expires_at, status::text, ST_Distance(pickup_location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)::text AS pickup_distance, CASE WHEN $4::boolean = false THEN destination_location IS NULL ELSE destination_location IS NOT NULL AND ST_DWithin(destination_location, ST_SetSRID(ST_MakePoint($5, $4), 4326)::geography, 1) END AS destination_matches FROM rides WHERE request_idempotency_key = $3 FOR UPDATE",
-        [input.pickup.latitude, input.pickup.longitude, input.idempotencyKey, Boolean(input.destination), input.destination?.longitude ?? null],
+        "SELECT id::text, passenger_user_id::text, requested_at, dispatch_expires_at, status::text, ST_Distance(pickup_location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)::text AS pickup_distance, CASE WHEN $4::boolean = false THEN destination_location IS NULL ELSE destination_location IS NOT NULL AND ST_DWithin(destination_location, ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography, 1) END AS destination_matches FROM rides WHERE request_idempotency_key = $3 FOR UPDATE",
+        [input.pickup.latitude, input.pickup.longitude, input.idempotencyKey, Boolean(input.destination), input.destination?.longitude ?? null, input.destination?.latitude ?? null],
       );
       const prior = existing.rows[0];
       if (prior) {
@@ -80,12 +81,16 @@ export class PostgresRideRequestRepository {
         };
       }
 
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["passenger:" + input.authenticatedPassengerId]);
+      const active = await client.query("SELECT 1 FROM rides WHERE passenger_user_id = $1 AND status IN ('requested', 'accepted', 'driver_arrived', 'in_progress') LIMIT 1", [input.authenticatedPassengerId]);
+      if (active.rowCount) throw new Error("Passenger already has an active ride request.");
+
       const inserted = await client.query<{
         id: string;
         requested_at: Date;
         dispatch_expires_at: Date;
       }>(
-        "INSERT INTO rides (passenger_user_id, status, pickup_location, destination_location, requested_at, dispatch_expires_at, request_idempotency_key) VALUES ($1, 'requested', ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, CASE WHEN $4::boolean THEN ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography ELSE NULL END, $7, $8, $9) ON CONFLICT (request_idempotency_key) DO NOTHING RETURNING id::text, requested_at, dispatch_expires_at",
+        "INSERT INTO rides (passenger_user_id, status, pickup_location, destination_location, requested_at, dispatch_expires_at, request_idempotency_key) VALUES ($1, 'requested', ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, CASE WHEN $4::boolean THEN ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography ELSE NULL END, $7, $8, $9) RETURNING id::text, requested_at, dispatch_expires_at",
         [
           input.authenticatedPassengerId,
           input.pickup.longitude,
@@ -98,18 +103,8 @@ export class PostgresRideRequestRepository {
           input.idempotencyKey,
         ],
       );
-      let created = inserted.rows[0];
-      if (!created) {
-        const raced = await client.query<{ id: string; requested_at: Date; dispatch_expires_at: Date; passenger_user_id: string }>(
-          "SELECT id::text, requested_at, dispatch_expires_at, passenger_user_id::text FROM rides WHERE request_idempotency_key = $1",
-          [input.idempotencyKey],
-        );
-        const racedRow = raced.rows[0];
-        if (!racedRow || racedRow.passenger_user_id !== input.authenticatedPassengerId) {
-          throw new Error("Ride request idempotency conflict.");
-        }
-        created = racedRow;
-      }
+      const created = inserted.rows[0];
+      if (!created) throw new Error("Ride request could not be created.");
 
       await client.query(
         "INSERT INTO ride_events (ride_id, actor_user_id, previous_status, next_status, idempotency_key, event_data, occurred_at) VALUES ($1, $2, NULL, 'requested', $3, jsonb_build_object('dispatchExpiresAt', $4::timestamptz), $5)",
