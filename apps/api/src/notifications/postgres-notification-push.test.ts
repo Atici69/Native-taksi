@@ -8,7 +8,7 @@ const now = new Date("2026-12-18T12:00:00.000Z");
 
 function fakePool(options: { devices?: string[] } = {}) {
   const clientCalls: string[] = [];
-  const poolCalls: Array<{ sql: string; values?: unknown[] }> = [];
+  const poolCalls: Array<{ sql: string; values: unknown[] | undefined }> = [];
   const client = {
     query: async (sql: string) => {
       clientCalls.push(sql);
