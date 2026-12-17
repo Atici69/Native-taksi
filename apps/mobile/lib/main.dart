@@ -310,12 +310,12 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       if (balance == null || balance < 0) {
         throw const FormatException('Invalid driver wallet balance.');
       }
-      final entries = await widget.gateway.driverWalletLedger();
-      if (mounted) {
-        setState(() {
-          _driverWalletBalanceMinor = balance;
-          _driverWalletEntries = entries;
-        });
+      if (mounted) setState(() => _driverWalletBalanceMinor = balance);
+      try {
+        final entries = await widget.gateway.driverWalletLedger();
+        if (mounted) setState(() => _driverWalletEntries = entries);
+      } catch (_) {
+        if (mounted) setState(() => _driverWalletEntries = []);
       }
     } catch (_) {
       if (mounted) _showMessage(AppLocalizations.of(context)!.walletLoadFailed);
