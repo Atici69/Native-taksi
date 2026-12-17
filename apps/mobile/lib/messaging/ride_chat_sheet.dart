@@ -29,6 +29,7 @@ class _RideChatSheetState extends State<RideChatSheet> {
   Timer? _refreshTimer;
   List<Map<String, dynamic>> _messages = [];
   bool _loading = true;
+  bool _refreshing = false;
   bool _sending = false;
   bool _loadFailed = false;
 
@@ -51,7 +52,8 @@ class _RideChatSheetState extends State<RideChatSheet> {
   }
 
   Future<void> _refreshMessages({bool showErrors = true}) async {
-    if (_loading && _messages.isNotEmpty) return;
+    if (_refreshing) return;
+    _refreshing = true;
     try {
       final messages = await widget.loadMessages();
       if (!mounted) return;
@@ -80,6 +82,8 @@ class _RideChatSheetState extends State<RideChatSheet> {
           SnackBar(content: Text(AppLocalizations.of(context)!.messagesLoadFailed)),
         );
       }
+    } finally {
+      _refreshing = false;
     }
   }
 
