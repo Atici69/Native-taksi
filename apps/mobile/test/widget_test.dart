@@ -48,7 +48,6 @@ class FakeAuthGateway implements AuthGateway {
     receivedCode = code;
   }
 
-  @override
   double? lastDestinationLatitude;
   double? lastDestinationLongitude;
 
