@@ -217,7 +217,11 @@ export async function registerProtectedRoutes(
     const parsed = vehicleRegistrationSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
     try {
-      const vehicleId = await dependencies.driverOnboarding.createVehicle(user.userId, parsed.data, new Date());
+      const { modelYear, ...vehicleFields } = parsed.data;
+      const vehicleId = await dependencies.driverOnboarding.createVehicle(user.userId, {
+        ...vehicleFields,
+        ...(modelYear !== undefined ? { modelYear } : {}),
+      }, new Date());
       return reply.code(201).send({ vehicleId, approvalStatus: "pending" });
     } catch {
       return reply.code(409).send({ error: "vehicle_registration_rejected" });
