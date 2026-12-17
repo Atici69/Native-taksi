@@ -60,7 +60,7 @@ jobs:
           repositories = settings[repositories_start:repositories_end]
           if "mavenCentral()" not in repositories:
               insert_at = repositories_start + len("repositories {")
-              settings = settings[:insert_at] + "\\n        mavenCentral()" + settings[insert_at:]
+              settings = settings[:insert_at] + "\n        mavenCentral()" + settings[insert_at:]
               settings_path.write_text(settings)
           PY
 
