@@ -50,6 +50,12 @@ class FakeAuthGateway implements AuthGateway {
   }) async => {'rideId': 'test-ride'};
 
   @override
+  Future<Map<String, dynamic>> driverWallet() async => {
+    'balanceMinor': 12345,
+    'currency': 'TRY',
+  };
+
+  @override
   Future<List<Map<String, dynamic>>> listDriverVehicles() async => [{
     'vehicleId': 'vehicle-1',
     'plateNumber': '34ABC123',
