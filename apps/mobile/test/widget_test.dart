@@ -14,6 +14,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sürücü modu'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Gelen yolculuklar'), 250);
+    await tester.pumpAndSettle();
     expect(find.text('Gelen yolculuklar'), findsOneWidget);
     expect(find.text('Çevrim dışı'), findsOneWidget);
   });
