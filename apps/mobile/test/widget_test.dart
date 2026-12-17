@@ -49,10 +49,20 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
+  double? lastDestinationLatitude;
+  double? lastDestinationLongitude;
+
+  @override
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
-  }) async => {'rideId': 'test-ride'};
+    double? destinationLatitude,
+    double? destinationLongitude,
+  }) async {
+    lastDestinationLatitude = destinationLatitude;
+    lastDestinationLongitude = destinationLongitude;
+    return {'rideId': 'test-ride'};
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listDriverVehicles() async => [{
