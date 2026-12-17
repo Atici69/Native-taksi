@@ -1,3 +1,7 @@
+analyzer:
+  exclude:
+    - lib/l10n/generated/**
+
 include: package:flutter_lints/flutter.yaml
 
 linter:
