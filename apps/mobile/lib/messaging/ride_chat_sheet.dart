@@ -110,11 +110,12 @@ class _RideChatSheetState extends State<RideChatSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final availableHeight = MediaQuery.sizeOf(context).height - bottomInset;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.only(bottom: bottomInset),
         child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.72,
+          height: availableHeight * 0.78,
           child: Column(
             children: [
               Padding(
