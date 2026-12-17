@@ -26,6 +26,7 @@ test("HTTP SMS relay sends OTP metadata over HTTPS with bearer authentication", 
 
   assert.equal(capturedUrl, "https://sms-relay.example.test/v1/otp");
   assert.equal(capturedInit?.method, "POST");
+  assert.equal(capturedInit?.redirect, "error");
   assert.equal((capturedInit?.headers as Record<string, string>).authorization, "Bearer test-api-key-with-sufficient-length");
   assert.deepEqual(JSON.parse(String(capturedInit?.body)), {
     recipientPhoneE164: "+905551112233",
@@ -63,6 +64,10 @@ test("SMS provider rejects insecure endpoints and short API keys", () => {
   assert.throws(
     () => new HttpSmsOtpProvider("https://sms-relay.example.test/otp", "short"),
     /API key/,
+  );
+  assert.throws(
+    () => new HttpSmsOtpProvider("https://user:pass@sms-relay.example.test/otp", "test-api-key-with-sufficient-length"),
+    /credentials/,
   );
 });
 
