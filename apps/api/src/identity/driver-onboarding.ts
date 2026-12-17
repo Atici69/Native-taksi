@@ -320,4 +320,39 @@ export class PostgresDriverOnboardingRepository {
       client.release();
     }
   }
+
+  async listOwnVehicles(authenticatedDriverId: string): Promise<Array<{
+    vehicleId: string;
+    plateNumber: string;
+    make: string;
+    model: string;
+    modelYear: number | null;
+    approvalStatus: string;
+    active: boolean;
+  }>> {
+    if (!authenticatedDriverId.trim()) {
+      throw new TypeError("Authenticated driver is required.");
+    }
+    const result = await this.pool.query<{
+      id: string;
+      plate_number: string;
+      make: string;
+      model: string;
+      model_year: number | null;
+      approval_status: string;
+      is_active: boolean;
+    }>(
+      "SELECT id::text, plate_number, make, model, model_year, approval_status::text, is_active FROM vehicles WHERE driver_user_id = $1 ORDER BY plate_number ASC",
+      [authenticatedDriverId],
+    );
+    return result.rows.map((row) => ({
+      vehicleId: row.id,
+      plateNumber: row.plate_number,
+      make: row.make,
+      model: row.model,
+      modelYear: row.model_year,
+      approvalStatus: row.approval_status,
+      active: row.is_active,
+    }));
+  }
 }

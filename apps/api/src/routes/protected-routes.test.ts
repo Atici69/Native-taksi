@@ -71,6 +71,15 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
       createOrGetApplication: async () => ({ applicationId: "application-1", status: "draft" }),
       submitApplication: async () => undefined,
       createVehicle: async () => "vehicle-1",
+      listOwnVehicles: async () => [{
+        vehicleId: "vehicle-1",
+        plateNumber: "34ABC123",
+        make: "Toyota",
+        model: "Corolla",
+        modelYear: 2022,
+        approvalStatus: "approved",
+        active: true,
+      }],
       activateOwnVehicle: async () => undefined,
       createDocumentUploadIntent: async () => ({ objectKey: "key", uploadUrl: "https://storage.example/upload", expiresAt: new Date() }),
       finalizeDocumentUpload: async () => "document-1",
@@ -96,6 +105,37 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
   });
   return { app, calls };
 }
+
+test("driver can list only their own vehicles and approval state", async () => {
+  const { app } = await createApp("driver");
+  const response = await app.inject({
+    method: "GET",
+    url: "/v1/driver/vehicles",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json().vehicles, [{
+    vehicleId: "vehicle-1",
+    plateNumber: "34ABC123",
+    make: "Toyota",
+    model: "Corolla",
+    modelYear: 2022,
+    approvalStatus: "approved",
+    active: true,
+  }]);
+  await app.close();
+});
+
+test("passenger cannot list driver vehicles", async () => {
+  const { app } = await createApp("passenger");
+  const response = await app.inject({
+    method: "GET",
+    url: "/v1/driver/vehicles",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 403);
+  await app.close();
+});
 
 test("protected ride endpoint rejects missing bearer token", async () => {
   const { app } = await createApp("passenger");
