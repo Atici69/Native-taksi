@@ -62,5 +62,8 @@
   "driverVehiclesFailed": "Araç bilgileri alınamadı.",
   "driverAvailabilityFailed": "Çevrim içi durumu değiştirilemedi. Araç onayını ve TAG cüzdan bakiyeni kontrol et.",
   "driverOnline": "Çevrim içi oldun.",
-  "driverOffline": "Çevrim dışı oldun."
+  "driverOffline": "Çevrim dışı oldun.",
+  "driverLocationConsentTitle": "Sürücü konum paylaşımı",
+  "driverLocationLost": "Konum güncellenemedi. Güvenliğin için çevrim dışı duruma geçtin.",
+  "driverBackgroundOffline": "Uygulama arka plana geçtiği için çevrim dışı duruma alındın."
 }
