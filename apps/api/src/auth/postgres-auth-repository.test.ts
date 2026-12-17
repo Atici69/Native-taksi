@@ -72,7 +72,7 @@ test("OTP request stores HMAC challenge and applies phone plus IP rate limits", 
 test("OTP verification creates passenger account and hashed access/refresh sessions", async () => {
   const { pool, calls } = fakePool();
   const result = await new PostgresAuthRepository(pool).verifyOtpAndCreateSession({
-    challengeId: "challenge-1", phoneE164: "+905551112233", code: "123456", hmacSecret: secret, now,
+    challengeId: "challenge-1", phoneE164: "+905551112233", code: "123456", hmacSecret: secret, ipAddress: "203.0.113.8", now,
   });
   assert.equal(result.status, "verified");
   if (result.status !== "verified") return;
@@ -87,7 +87,7 @@ test("OTP verification creates passenger account and hashed access/refresh sessi
 test("wrong OTP does not create a session and increments attempts", async () => {
   const { pool, calls } = fakePool();
   const result = await new PostgresAuthRepository(pool).verifyOtpAndCreateSession({
-    challengeId: "challenge-1", phoneE164: "+905551112233", code: "000000", hmacSecret: secret, now,
+    challengeId: "challenge-1", phoneE164: "+905551112233", code: "000000", hmacSecret: secret, ipAddress: "203.0.113.8", now,
   });
   assert.deepEqual(result, { status: "invalid" });
   assert.ok(calls.some((call) => call.sql.includes("UPDATE auth_otp_challenges SET attempts")));
