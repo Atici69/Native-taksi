@@ -21,7 +21,7 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
           : { rows: [], rowCount: 0 };
       }
       if (sql.includes("INSERT INTO driver_applications")) return { rows: [{ id: "application-1", status: "draft" }], rowCount: 1 };
-      if (sql.includes("SELECT DISTINCT document_type FROM driver_application_documents")) {
+      if (sql.includes("SELECT DISTINCT document_type::text FROM driver_application_documents")) {
         const types = options.missingDocuments ? requiredTypes.slice(1) : requiredTypes;
         return { rows: types.map((document_type) => ({ document_type })), rowCount: types.length };
       }
