@@ -263,7 +263,7 @@ class TagApiClient {
         'POST',
         '/v1/driver/presence',
         body: {
-          'online': online,
+          'status': online ? 'online' : 'offline',
           if (vehicleId != null) 'vehicleId': vehicleId,
         },
       );
