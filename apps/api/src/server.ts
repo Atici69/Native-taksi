@@ -2,6 +2,8 @@ import { Pool } from "pg";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { PostgresAuthRepository } from "./auth/postgres-auth-repository.js";
+import { AuthService } from "./auth/auth-service.js";
+import { HttpSmsOtpProvider } from "./auth/http-sms-otp-provider.js";
 import { PostgresDriverLocationRepository } from "./location/postgres-location-repository.js";
 import { PostgresRideDispatchRepository } from "./dispatch/postgres-ride-acceptance.js";
 import { PostgresRideRequestRepository } from "./rides/postgres-ride-request-repository.js";
@@ -21,6 +23,17 @@ const pool = config.DATABASE_URL
   : undefined;
 
 const authRepository = pool ? new PostgresAuthRepository(pool) : undefined;
+const auth = pool && authRepository &&
+    config.OTP_HMAC_SECRET && config.SMS_GATEWAY_URL && config.SMS_GATEWAY_TOKEN
+  ? {
+      repository: authRepository,
+      service: new AuthService(
+        authRepository,
+        new HttpSmsOtpProvider(config.SMS_GATEWAY_URL, config.SMS_GATEWAY_TOKEN),
+        config.OTP_HMAC_SECRET,
+      ),
+    }
+  : undefined;
 const protectedRoutes = pool && authRepository
   ? {
       auth: authRepository,
@@ -42,6 +55,7 @@ const protectedRoutes = pool && authRepository
 const app = await buildApp({
   config,
   ...(pool ? { pool } : {}),
+  ...(auth ? { auth } : {}),
   ...(protectedRoutes ? { protectedRoutes } : {}),
 });
 
