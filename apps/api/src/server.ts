@@ -27,6 +27,17 @@ const protectedRoutes = pool && authRepository
     }
   : undefined;
 
+let dispatchCycleRunning = false;
+const dispatchTimer = protectedRoutes
+  ? setInterval(() => {
+      if (dispatchCycleRunning) return;
+      dispatchCycleRunning = true;
+      void protectedRoutes.rideDispatch.dispatchPendingRides(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi dispatch cycle failed"))
+        .finally(() => { dispatchCycleRunning = false; });
+    }, 5_000)
+  : undefined;
+
 const app = await buildApp({
   config,
   ...(pool ? { pool } : {}),
@@ -42,6 +53,7 @@ try {
 }
 
 async function shutdown(signal: string): Promise<void> {
+  if (dispatchTimer) clearInterval(dispatchTimer);
   app.log.info({ signal }, "Shutting down TAG Taksi API");
   await app.close();
   await pool?.end();
