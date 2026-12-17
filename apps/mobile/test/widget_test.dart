@@ -16,6 +16,7 @@ class FakeAuthGateway implements AuthGateway {
   bool locationConsent = false;
   double? lastLatitude;
   double? lastLongitude;
+  String? acceptedRideId;
 
   @override
   Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
@@ -70,7 +71,9 @@ class FakeAuthGateway implements AuthGateway {
   }];
 
   @override
-  Future<void> acceptRide(String rideId) async {}
+  Future<void> acceptRide(String rideId) async {
+    acceptedRideId = rideId;
+  }
 
   @override
   Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
@@ -169,6 +172,12 @@ void main() {
     expect(gateway.locationConsent, isTrue);
     expect(gateway.lastLatitude, 41.0);
     expect(gateway.lastLongitude, 29.0);
+    expect(find.text('Yeni yolculuk talebi'), findsOneWidget);
+    expect(find.text('Alım noktasına uzaklık: 450 m'), findsOneWidget);
+
+    await tester.tap(find.text('Kabul et'));
+    await tester.pumpAndSettle();
+    expect(gateway.acceptedRideId, 'ride-1');
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
