@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tag_taksi/auth/auth_gate.dart';
+import 'package:tag_taksi/location/location_service.dart';
 import 'package:tag_taksi/main.dart';
 
 class FakeAuthGateway implements AuthGateway {
@@ -12,6 +13,9 @@ class FakeAuthGateway implements AuthGateway {
   String? receivedChallenge;
   bool? lastOnline;
   String? lastVehicleId;
+  bool locationConsent = false;
+  double? lastLatitude;
+  double? lastLongitude;
 
   @override
   Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
@@ -63,17 +67,43 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<void> setLocationConsent(bool granted) async {}
+  Future<void> setLocationConsent(bool granted) async {
+    locationConsent = granted;
+  }
 
   @override
   Future<void> publishDriverLocation({
     required double latitude,
     required double longitude,
     required double accuracyMeters,
-  }) async {}
+  }) async {
+    lastLatitude = latitude;
+    lastLongitude = longitude;
+  }
 
   @override
   Future<void> clearSession() async {}
+}
+
+class FakeLocationGateway implements LocationGateway {
+  @override
+  Future<bool> isServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermissionState> checkPermission() async =>
+      LocationPermissionState.whileInUse;
+
+  @override
+  Future<LocationPermissionState> requestPermission() async =>
+      LocationPermissionState.whileInUse;
+
+  @override
+  Future<DevicePosition> getCurrentPosition() async => DevicePosition(
+        latitude: 41.0,
+        longitude: 29.0,
+        accuracyMeters: 5,
+        timestamp: DateTime.utc(2026, 12, 17),
+      );
 }
 
 void main() {
@@ -106,7 +136,10 @@ void main() {
 
   testWidgets('driver availability uses an approved vehicle and backend API', (tester) async {
     final gateway = FakeAuthGateway();
-    await tester.pumpWidget(TagTaksiApp(authGateway: gateway));
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Sürücü'));
@@ -115,9 +148,15 @@ void main() {
     expect(find.text('34ABC123 • Toyota Corolla'), findsOneWidget);
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
+    expect(find.text('Sürücü konum paylaşımı'), findsOneWidget);
+    await tester.tap(find.text('Devam et'));
+    await tester.pumpAndSettle();
 
     expect(gateway.lastOnline, isTrue);
     expect(gateway.lastVehicleId, 'vehicle-1');
+    expect(gateway.locationConsent, isTrue);
+    expect(gateway.lastLatitude, 41.0);
+    expect(gateway.lastLongitude, 29.0);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
