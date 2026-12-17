@@ -34,5 +34,10 @@
   "historyPending": "Trip history will be available after backend integration.",
   "walletPending": "Wallet and payment module is coming next.",
   "sectionPending": "This section is scheduled for development.",
-  "language": "Language"
+  "language": "Language",
+  "findMyLocation": "Find my location",
+  "locationPermissionDenied": "Location permission was not granted. You can enable it in app settings.",
+  "locationServiceDisabled": "Device location services are disabled.",
+  "locationError": "Could not get location. Try again.",
+  "currentLocation": "Current location"
 }
