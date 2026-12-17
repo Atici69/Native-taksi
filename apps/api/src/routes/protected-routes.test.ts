@@ -7,6 +7,7 @@ import type { PostgresRideRequestRepository } from "../rides/postgres-ride-reque
 import type { PostgresDriverReviewRepository } from "../admin/postgres-driver-review-repository.js";
 import type { WalletTopUpRepository } from "../wallet/top-up.js";
 import type { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
+import type { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -46,6 +47,10 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     } as unknown as PostgresRideRequestRepository,
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
+    notifications: {
+      getInbox: async () => [],
+      markRead: async () => true,
+    } as unknown as PostgresNotificationRepository,
     walletProvisioning: {
       ensureOwnWalletAccounts: async (userId: string) => [{ accountId: "wallet-1", accountKind: "driver_available", currency: "TRY" }],
     } as unknown as PostgresWalletAccountProvisioningRepository,
