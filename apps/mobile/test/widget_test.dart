@@ -197,6 +197,12 @@ class FakeAuthGateway implements AuthGateway {
     return passengerServiceFeeSettings();
   }
 
+  final List<Map<String, dynamic>> testRides = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> rideHistory({int limit = 30}) async =>
+      testRides.take(limit).toList(growable: false);
+
   final List<Map<String, dynamic>> testNotifications = [];
 
   @override
@@ -433,6 +439,51 @@ void main() {
     expect(gateway.testMessages, hasLength(1));
     expect(gateway.testMessages.single['originalBody'], 'Merhaba, geliyorum.');
     expect(find.text('Merhaba, geliyorum.'), findsOneWidget);
+  });
+
+  testWidgets('ride history shows meter fare and separate passenger service fee', (tester) async {
+    final gateway = FakeAuthGateway();
+    gateway.testRides.add({
+      'rideId': 'ride-history-1',
+      'status': 'completed',
+      'passengerUserId': 'test-user',
+      'driverUserId': 'driver-1',
+      'vehicleId': 'vehicle-1',
+      'pickup': {'latitude': 41.0, 'longitude': 29.0},
+      'destination': {'latitude': 41.1, 'longitude': 29.1},
+      'requestedAt': DateTime.utc(2026, 12, 18, 10).toIso8601String(),
+      'meterFareMinor': 18450,
+      'meterFareCurrency': 'TRY',
+      'passengerServiceFee': {
+        'baseMinor': 2000,
+        'vatRateBps': 2000,
+        'vatMinor': 400,
+        'totalMinor': 2400,
+        'currency': 'TRY',
+      },
+    });
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Yolculuklar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yolculuk geçmişi yüklenemedi.'), findsNothing);
+    expect(find.text('Yolculuk tamamlandı.'), findsOneWidget);
+    await tester.tap(find.text('Yolculuk tamamlandı.'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Taksimetre ücreti'), findsOneWidget);
+    expect(find.text('184,50 ₺'), findsOneWidget);
+    expect(find.text('TAG Taksi hizmet bedeli'), findsOneWidget);
+    expect(find.text('20,00 ₺'), findsOneWidget);
+    expect(find.text('Hizmet bedeli KDV tutarı'), findsOneWidget);
+    expect(find.text('4,00 ₺'), findsOneWidget);
+    expect(find.text('Hizmet bedeli toplamı'), findsOneWidget);
+    expect(find.text('24,00 ₺'), findsOneWidget);
   });
 
   testWidgets('notification center displays inbox items and marks them read', (tester) async {

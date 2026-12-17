@@ -137,5 +137,8 @@
   "notificationsLoadFailed": "Bildirimler yüklenemedi.",
   "notificationReadFailed": "Bildirim okundu olarak işaretlenemedi.",
   "markNotificationRead": "Okundu",
-  "newRideRequestNotification": "Yeni taksi çağrısı"
+  "newRideRequestNotification": "Yeni taksi çağrısı",
+  "rideHistoryLoadFailed": "Yolculuk geçmişi yüklenemedi.",
+  "noRideHistory": "Henüz yolculuğun yok.",
+  "pickupLocation": "Alım noktası"
 }

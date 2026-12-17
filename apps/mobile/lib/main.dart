@@ -11,6 +11,7 @@ import 'map/destination_picker.dart';
 import 'messaging/ride_chat_sheet.dart';
 import 'admin/passenger_service_fee_admin_sheet.dart';
 import 'notifications/notification_center_sheet.dart';
+import 'history/ride_history_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -346,7 +347,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
               title: l10n.myTrips,
               subtitle: l10n.myTripsSubtitle,
               action: l10n.view,
-              onTap: () => _showMessage(l10n.historyPending),
+              onTap: _openRideHistory,
             ),
             const SizedBox(height: 12),
             _ActionCard(
@@ -367,7 +368,11 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           NavigationDestination(icon: const Icon(Icons.menu), label: l10n.menu),
         ],
         onDestinationSelected: (index) {
-          if (index != 0) _showMessage(l10n.sectionPending);
+          if (index == 1) {
+            _openRideHistory();
+          } else if (index == 2) {
+            _showMessage(l10n.sectionPending);
+          }
         },
       ),
     );
@@ -640,6 +645,17 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     } finally {
       _loadingNotifications = false;
     }
+  }
+
+  Future<void> _openRideHistory() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => RideHistorySheet(
+        loadRides: widget.gateway.rideHistory,
+      ),
+    );
   }
 
   Future<void> _openNotificationCenter() async {

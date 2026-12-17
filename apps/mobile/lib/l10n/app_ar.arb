@@ -137,5 +137,8 @@
   "notificationsLoadFailed": "تعذر تحميل الإشعارات.",
   "notificationReadFailed": "تعذر وضع علامة مقروء على الإشعار.",
   "markNotificationRead": "تحديد كمقروء",
-  "newRideRequestNotification": "طلب سيارة أجرة جديد"
+  "newRideRequestNotification": "طلب سيارة أجرة جديد",
+  "rideHistoryLoadFailed": "تعذر تحميل سجل الرحلات.",
+  "noRideHistory": "ليس لديك رحلات بعد.",
+  "pickupLocation": "موقع الانطلاق"
 }

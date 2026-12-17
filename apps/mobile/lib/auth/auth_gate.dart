@@ -36,6 +36,7 @@ abstract interface class AuthGateway {
   });
   Future<List<Map<String, dynamic>>> notifications({int limit = 30});
   Future<void> markNotificationRead(String notificationId);
+  Future<List<Map<String, dynamic>>> rideHistory({int limit = 30});
   Future<void> cancelRide(String rideId, {required String reason});
   Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> setLocationConsent(bool granted);
@@ -191,6 +192,21 @@ class TagApiAuthGateway implements AuthGateway {
   @override
   Future<void> markNotificationRead(String notificationId) async {
     await client.markNotificationRead(notificationId);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> rideHistory({int limit = 30}) async {
+    final response = await client.rideHistory(limit: limit);
+    final rawRides = response['rides'];
+    if (rawRides is! List) {
+      throw const FormatException('Ride history response did not contain a rides list.');
+    }
+    return rawRides.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Ride history response contains an invalid item.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
   }
 
   @override
