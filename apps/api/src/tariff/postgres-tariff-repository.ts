@@ -33,7 +33,7 @@ export class PostgresTariffRepository {
       minimum_fare_minor: string;
       source_reference: string;
     }>(
-      "SELECT id::text, region_code, vehicle_class, effective_from, effective_until, opening_fare_minor::text, per_kilometer_minor::text, per_minute_minor::text, minimum_fare_minor::text, source_reference FROM tariff_versions WHERE region_code = $1 AND vehicle_class = $2 AND status = 'published' AND effective_from <= $3 AND (effective_until IS NULL OR effective_until > $3) ORDER BY effective_from DESC LIMIT 1",
+      "SELECT id::text, region_code, vehicle_class, effective_from, effective_until, opening_fare_minor::text, per_kilometer_minor::text, per_minute_minor::text, minimum_fare_minor::text, source_reference FROM tariff_versions WHERE region_code = $1 AND vehicle_class = $2 AND status IN ('published', 'retired') AND effective_from <= $3 AND (effective_until IS NULL OR effective_until > $3) ORDER BY effective_from DESC LIMIT 1",
       [regionCode, vehicleClass, at],
     );
     const row = result.rows[0];
