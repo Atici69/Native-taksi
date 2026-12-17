@@ -139,4 +139,3 @@ test("meter completion is fail-closed until an authorized provider verifier is c
   assert.equal(response.statusCode, 503);
   await app.close();
 });
-}
