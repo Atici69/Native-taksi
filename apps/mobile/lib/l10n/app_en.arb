@@ -84,5 +84,13 @@
   "activeRideTitle": "Active ride",
   "markDriverArrived": "I have arrived",
   "startRide": "Start ride",
-  "meterCompletionPending": "A verified taximeter device integration is required to complete the ride. The app does not calculate the fare."
+  "meterCompletionPending": "A verified taximeter device integration is required to complete the ride. The app does not calculate the fare.",
+  "rideStatusRefreshFailed": "The ride status could not be refreshed.",
+  "rideCancelled": "Your ride request was cancelled.",
+  "rideCancelFailed": "The ride request could not be cancelled.",
+  "rideRequestedStatus": "Your ride request has been sent to drivers.",
+  "rideCompletedStatus": "Ride completed.",
+  "rideCancelledStatus": "Ride cancelled.",
+  "rideStatusFromServer": "Status is retrieved from the server.",
+  "cancelRideRequest": "Cancel request"
 }
