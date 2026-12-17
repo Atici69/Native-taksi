@@ -168,6 +168,40 @@ void main() {
     client.close();
   });
 
+  test('expired access token is refreshed and the original request is retried once', () async {
+    final store = FakeTokenStore();
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path.endsWith('/auth/refresh')) {
+          return http.Response(jsonEncode({
+            'tokens': {
+              'accessToken': 'rotated-access',
+              'refreshToken': 'rotated-refresh',
+              'tokenType': 'Bearer',
+            },
+          }), 200);
+        }
+        if (request.headers['authorization'] == 'Bearer access-token') {
+          return http.Response(jsonEncode({'error': 'unauthorized'}), 401);
+        }
+        return http.Response(jsonEncode({'id': 'user-1'}), 200);
+      }),
+    );
+
+    final user = await client.currentUser();
+
+    expect(user['id'], 'user-1');
+    expect(store.access, 'rotated-access');
+    expect(store.refresh, 'rotated-refresh');
+    expect(requests.where((request) => request.url.path.endsWith('/auth/refresh')).length, 1);
+    expect(requests.last.headers['authorization'], 'Bearer rotated-access');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
