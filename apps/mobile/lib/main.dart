@@ -8,6 +8,7 @@ import 'data/tag_api_client.dart';
 import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'map/destination_picker.dart';
+import 'messaging/ride_chat_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -133,6 +134,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _loadingVehicles = false;
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
+  String? _currentUserId;
 
   bool get _isDriver => _mode == AppMode.driver;
 
@@ -141,6 +143,19 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     super.initState();
     _locationService = LocationService(widget.locationGateway ?? GeolocatorGateway());
     WidgetsBinding.instance.addObserver(this);
+    _loadCurrentUserId();
+  }
+
+  Future<void> _loadCurrentUserId() async {
+    try {
+      final user = await widget.gateway.currentUser();
+      final userId = user['id']?.toString();
+      if (mounted && userId != null && userId.isNotEmpty) {
+        setState(() => _currentUserId = userId);
+      }
+    } catch (_) {
+      // The authenticated ride API still enforces participant identity.
+    }
   }
 
   @override
@@ -262,6 +277,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                   status: _activeRideStatus ?? 'accepted',
                   onArrived: _markDriverArrived,
                   onStart: _startAcceptedRide,
+                  onChat: () => _openRideChat(_activeRideId!),
                 ),
               ],
               const SizedBox(height: 16),
@@ -283,6 +299,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                 status: _passengerRideStatus ?? 'requested',
                 onRefresh: _refreshPassengerRide,
                 onCancel: _cancelPassengerRide,
+                onChat: () => _openRideChat(_activePassengerRideId!),
               ),
             const SizedBox(height: 12),
             _ActionCard(
@@ -560,6 +577,33 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       });
       _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
     }
+  }
+
+  Future<void> _openRideChat(String rideId) async {
+    var currentUserId = _currentUserId;
+    if (currentUserId == null) {
+      try {
+        final user = await widget.gateway.currentUser();
+        currentUserId = user['id']?.toString();
+      } catch (_) {
+        currentUserId = null;
+      }
+    }
+    if (!mounted || currentUserId == null || currentUserId.isEmpty) {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.messagesLoadFailed);
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => RideChatSheet(
+        rideId: rideId,
+        currentUserId: currentUserId!,
+        loadMessages: () async => widget.gateway.rideMessages(rideId),
+        sendMessage: (body) => widget.gateway.sendRideMessage(rideId, body),
+      ),
+    );
   }
 
   Future<void> _refreshPassengerRide({bool showErrors = true}) async {
