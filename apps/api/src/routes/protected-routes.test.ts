@@ -50,9 +50,11 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
     messaging: {
-      getMessages: async () => [],
-      sendMessage: async (input: unknown) => ({ id: "message-1", rideId: "ride-1", senderUserId: "passenger-user-1", recipientUserId: "driver-1", originalBody: "Hello", displayedBody: "Hello", sourceLanguage: "en", targetLanguage: "en", translationStatus: "ready", createdAt: new Date() }),
-    } as unknown as PostgresRideMessagingRepository,
+      repository: {
+        getMessages: async () => [],
+        sendMessage: async () => ({ id: "message-1", rideId: "ride-1", senderUserId: "passenger-user-1", recipientUserId: "driver-1", originalBody: "Hello", displayedBody: "Hello", sourceLanguage: "en", targetLanguage: "en", translationStatus: "ready", createdAt: new Date() }),
+      } as unknown as PostgresRideMessagingRepository,
+    },
     tariffs: {} as PostgresTariffRepository,
     notifications: {
       getInbox: async () => [],
