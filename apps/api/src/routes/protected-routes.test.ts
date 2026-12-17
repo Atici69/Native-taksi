@@ -171,4 +171,34 @@ test("ride participants can use authenticated chat endpoints", async () => {
   await app.close();
 });
 
+test("passenger can open a driver application but private uploads stay disabled without storage provider", async () => {
+  const { app } = await createApp("passenger");
+  const application = await app.inject({
+    method: "POST",
+    url: "/v1/driver/applications",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(application.statusCode, 200);
+  const upload = await app.inject({
+    method: "POST",
+    url: "/v1/driver/documents/upload-intent",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { documentType: "identity", contentType: "application/pdf", sizeBytes: 1024 },
+  });
+  assert.equal(upload.statusCode, 403);
+  await app.close();
+});
+
+test("approved driver role can register vehicle through onboarding endpoint", async () => {
+  const { app } = await createApp("driver");
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/driver/vehicles",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { plateNumber: "34 ABC 123", make: "Toyota", model: "Corolla", modelYear: 2022 },
+  });
+  assert.equal(response.statusCode, 201);
+  await app.close();
+});
+
 }
