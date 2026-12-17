@@ -120,4 +120,23 @@ test("passenger cannot use dealer wallet top-up route", async () => {
   });
   assert.equal(response.statusCode, 403);
   await app.close();
+})
+test("meter completion is fail-closed until an authorized provider verifier is configured", async () => {
+  const { app } = await createApp("driver");
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/rides/11111111-1111-4111-8111-111111111111/meter-completion",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      deviceId: "meter-device-01",
+      transactionReference: "transaction-01",
+      amountMinor: 18450,
+      currency: "TRY",
+      capturedAt: "2026-12-17T12:00:00.000Z",
+      signedPayload: "unverified-device-payload",
+    },
+  });
+  assert.equal(response.statusCode, 503);
+  await app.close();
 });
+}
