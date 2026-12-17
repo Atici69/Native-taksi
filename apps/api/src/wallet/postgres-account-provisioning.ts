@@ -36,13 +36,14 @@ export class PostgresWalletAccountProvisioningRepository {
         );
         let row = result.rows[0];
         if (!row) {
-          const existing = await client.query<{ id: string; account_kind: "driver_available" | "dealer_clearing" }>(
-            "SELECT id::text, account_kind::text FROM wallet_accounts WHERE owner_user_id = $1 AND account_kind = $2",
+          const existing = await client.query<{ id: string; account_kind: "driver_available" | "dealer_clearing"; is_active: boolean }>(
+            "SELECT id::text, account_kind::text, is_active FROM wallet_accounts WHERE owner_user_id = $1 AND account_kind = $2",
             [authenticatedUserId, kind],
           );
           row = existing.rows[0];
         }
         if (!row || row.account_kind !== kind) throw new Error("Wallet account could not be provisioned.");
+        if ("is_active" in row && row.is_active === false) throw new Error("Wallet account is inactive and requires operations review.");
         accounts.push({ accountId: row.id, accountKind: row.account_kind, currency: "TRY" });
       }
       await client.query("COMMIT");
