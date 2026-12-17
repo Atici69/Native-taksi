@@ -161,5 +161,3 @@ test("ride participants can use authenticated chat endpoints", async () => {
   assert.equal(history.statusCode, 200);
   await app.close();
 });
-
-}
