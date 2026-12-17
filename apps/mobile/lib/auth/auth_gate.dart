@@ -108,26 +108,32 @@ class _AuthGateState extends State<AuthGate> {
       try {
         if (access == null) await widget.gateway.refreshSession();
         await widget.gateway.currentUser();
-        if (mounted) setState(() {
-          _authenticated = true;
-          _checkingSession = false;
-        });
+        if (mounted) {
+          setState(() {
+            _authenticated = true;
+            _checkingSession = false;
+          });
+        }
         return;
       } on ApiException catch (error) {
         if (error.statusCode != 401 || refresh == null) rethrow;
         await widget.gateway.refreshSession();
         await widget.gateway.currentUser();
-        if (mounted) setState(() {
-          _authenticated = true;
-          _checkingSession = false;
-        });
+        if (mounted) {
+          setState(() {
+            _authenticated = true;
+            _checkingSession = false;
+          });
+        }
         return;
       }
     } catch (_) {
-      if (mounted) setState(() {
-        _checkingSession = false;
-        _error = AppLocalizations.of(context)!.authUnavailable;
-      });
+      if (mounted) {
+        setState(() {
+          _checkingSession = false;
+          _error = AppLocalizations.of(context)!.authUnavailable;
+        });
+      }
     }
   }
 
@@ -147,9 +153,11 @@ class _AuthGateState extends State<AuthGate> {
         _codeController.clear();
       });
     } catch (_) {
-      if (mounted) setState(() {
-        _error = AppLocalizations.of(context)!.authRequestFailed;
-      });
+      if (mounted) {
+        setState(() {
+          _error = AppLocalizations.of(context)!.authRequestFailed;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -172,9 +180,11 @@ class _AuthGateState extends State<AuthGate> {
       await widget.gateway.currentUser();
       if (mounted) setState(() => _authenticated = true);
     } catch (_) {
-      if (mounted) setState(() {
-        _error = AppLocalizations.of(context)!.authVerifyFailed;
-      });
+      if (mounted) {
+        setState(() {
+          _error = AppLocalizations.of(context)!.authVerifyFailed;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
