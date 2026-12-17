@@ -94,7 +94,7 @@ async function authenticate(
 export async function registerAuthRoutes(
   app: FastifyInstance, dependencies: AuthRouteDependencies,
 ): Promise<void> {
-  app.decorateRequest("authUser", null);
+  app.decorateRequest("authUser", null as AuthenticatedUser | null);
   const { pool, otpHmacSecret, otpDelivery } = dependencies;
 
   app.post("/v1/auth/otp/request", async (request, reply) => {
