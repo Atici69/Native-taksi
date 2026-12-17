@@ -62,5 +62,8 @@
   "driverVehiclesFailed": "تعذر تحميل معلومات المركبة.",
   "driverAvailabilityFailed": "تعذر تغيير حالة التوفر. تحقق من اعتماد المركبة ورصيد محفظة TAG.",
   "driverOnline": "أصبحت متصلاً الآن.",
-  "driverOffline": "أصبحت غير متصل الآن."
+  "driverOffline": "أصبحت غير متصل الآن.",
+  "driverLocationConsentTitle": "مشاركة موقع السائق",
+  "driverLocationLost": "تعذر تحديث الموقع. تم تحويلك إلى وضع عدم الاتصال حفاظًا على السلامة.",
+  "driverBackgroundOffline": "تم تحويلك إلى وضع عدم الاتصال لأن التطبيق انتقل إلى الخلفية."
 }
