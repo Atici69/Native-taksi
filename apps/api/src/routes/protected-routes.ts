@@ -95,6 +95,30 @@ export async function registerProtectedRoutes(
   app: FastifyInstance,
   dependencies: ProtectedRouteDependencies,
 ): Promise<void> {
+  app.get("/v1/me", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    return {
+      id: user.userId,
+      phoneE164: user.phoneE164,
+      preferredLanguage: user.preferredLanguage,
+      roles: user.roles,
+    };
+  });
+
+  app.post("/v1/auth/logout", async (request, reply) => {
+    const header = request.headers.authorization;
+    const match = header ? /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(header) : null;
+    const token = match?.[1];
+    if (!token) return reply.code(401).send({ error: "unauthorized" });
+    await dependencies.auth.revokeSession(token, new Date());
+    return reply.code(204).send();
+  });
+
+
+  app: FastifyInstance,
+  dependencies: ProtectedRouteDependencies,
+): Promise<void> {
   app.post("/v1/rides", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
     if (!user) return;
