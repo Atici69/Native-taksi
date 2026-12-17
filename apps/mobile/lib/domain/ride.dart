@@ -21,10 +21,13 @@ class MeterFareSnapshot {
   final String currency;
   final String deviceId;
   final DateTime capturedAt;
+
+  /// This is a client-side validation hint only. The backend must independently
+  /// verify the device identity and signed reading before accepting a fare.
   final bool isVerifiedDevice;
 
   bool get isUsable =>
-      amountMinor >= 0 &&
+      amountMinor > 0 &&
       currency == 'TRY' &&
       deviceId.trim().isNotEmpty &&
       isVerifiedDevice;
@@ -46,7 +49,8 @@ class RideRecord {
       RideStatus.requested: {RideStatus.accepted, RideStatus.cancelled},
       RideStatus.accepted: {RideStatus.driverArrived, RideStatus.cancelled},
       RideStatus.driverArrived: {RideStatus.inProgress, RideStatus.cancelled},
-      RideStatus.inProgress: {RideStatus.completed},
+      // Completion is deliberately excluded: it requires a meter snapshot.
+      RideStatus.inProgress: {},
       RideStatus.completed: {},
       RideStatus.cancelled: {},
     };
