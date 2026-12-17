@@ -84,7 +84,7 @@ export class PostgresDriverOnboardingRepository {
     input: DriverVehicleInput,
     now: Date,
   ): Promise<string> {
-    const plateNumber = input.plateNumber.trim().toLocaleUpperCase("tr-TR").replace(/\s+/g, "");
+    const plateNumber = input.plateNumber.trim().toUpperCase().replace(/\s+/g, "");
     const make = input.make.trim();
     const model = input.model.trim();
     if (!authenticatedDriverId.trim() || !/^[A-Z0-9-]{5,16}$/.test(plateNumber) ||
