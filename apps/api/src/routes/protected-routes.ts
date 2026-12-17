@@ -316,6 +316,18 @@ export async function registerProtectedRoutes(
     }
   });
 
+  app.get("/v1/driver/vehicles", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    try {
+      const vehicles = await dependencies.driverOnboarding.listOwnVehicles(user.userId);
+      return { vehicles };
+    } catch {
+      return reply.code(500).send({ error: "vehicle_list_unavailable" });
+    }
+  });
+
   app.post("/v1/driver/vehicles", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
     if (!user) return;
