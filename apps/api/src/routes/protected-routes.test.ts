@@ -11,6 +11,7 @@ import type { PostgresNotificationRepository } from "../notifications/postgres-n
 import type { PostgresTariffRepository } from "../tariff/postgres-tariff-repository.js";
 import type { PostgresRideMessagingRepository } from "../messaging/postgres-ride-messaging-repository.js";
 import type { PostgresDriverOnboardingRepository } from "../identity/driver-onboarding.js";
+import type { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -50,6 +51,14 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     } as unknown as PostgresRideRequestRepository,
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
+    dealerWallet: {
+      assignDriver: async () => ({ assignmentId: "assignment-1", replayed: false }),
+      revokeAssignment: async () => undefined,
+      listAssignedDrivers: async () => [],
+      getWalletBalance: async () => 12345,
+      getLedgerHistory: async () => [],
+      canDealerAccessDriver: async () => true,
+    } as unknown as PostgresDealerWalletRepository,
     driverOnboarding: {
       createOrGetApplication: async () => ({ applicationId: "application-1", status: "draft" }),
       submitApplication: async () => undefined,
@@ -199,6 +208,27 @@ test("approved driver role can register vehicle through onboarding endpoint", as
   });
   assert.equal(response.statusCode, 201);
   await app.close();
+});
+
+test("dealer can read own wallet balance while passenger cannot", async () => {
+  const dealer = await createApp("dealer");
+  const allowed = await dealer.app.inject({
+    method: "GET",
+    url: "/v1/dealer/wallet",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(allowed.statusCode, 200);
+  assert.equal(allowed.json().balanceMinor, 12345);
+  await dealer.app.close();
+
+  const passenger = await createApp("passenger");
+  const denied = await passenger.app.inject({
+    method: "GET",
+    url: "/v1/dealer/wallet",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(denied.statusCode, 403);
+  await passenger.app.close();
 });
 
 }
