@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Pool } from "pg";
 import { buildApp } from "../app.js";
 import type { AppConfig } from "../config.js";
 
@@ -35,12 +36,15 @@ test("authenticated profile endpoint fails closed without a database", async () 
   }
 });
 
-test("OTP request validates phone input before attempting delivery", async () => {
+test("OTP request validates phone input before database access", async () => {
   const app = await buildApp({
-    config,
-    otpHmacSecret: "test-otp-secret-with-more-than-thirty-two-characters",
+    config: {
+      ...config,
+      OTP_HMAC_SECRET: "test-otp-secret-with-more-than-thirty-two-characters",
+    },
+    pool: {} as Pool,
     otpDelivery: { sendCode: async () => undefined },
-  } as never);
+  });
   try {
     const response = await app.inject({
       method: "POST",
