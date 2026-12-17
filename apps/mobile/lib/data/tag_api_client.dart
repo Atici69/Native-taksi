@@ -130,7 +130,61 @@ class TagApiClient {
   }
 
   Future<String> requestOtp(String phoneE164, {String language = 'tr'}) async {
-    if (!RegExp(r'^\\+[1-9]\\d{7,14}
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneE164)) {
+      throw ArgumentError.value(phoneE164, 'phoneE164', 'Must be an E.164 phone number.');
+    }
+    if (!const {'tr', 'en', 'ar'}.contains(language)) {
+      throw ArgumentError.value(language, 'language', 'Unsupported language.');
+    }
+    final response = await _request(
+      'POST',
+      '/v1/auth/otp/request',
+      body: {'phoneE164': phoneE164, 'language': language},
+      authenticated: false,
+    );
+    final challengeId = response['challengeId']?.toString();
+    if (challengeId == null ||
+        !RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$').hasMatch(challengeId)) {
+      throw const FormatException('OTP request response did not contain a valid challenge ID.');
+    }
+    return challengeId;
+  }
+
+  Future<void> verifyOtp({
+    required String challengeId,
+    required String phoneE164,
+    required String code,
+  }) async {
+    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$').hasMatch(challengeId)) {
+      throw ArgumentError.value(challengeId, 'challengeId', 'Must be a UUID.');
+    }
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneE164)) {
+      throw ArgumentError.value(phoneE164, 'phoneE164', 'Must be an E.164 phone number.');
+    }
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw ArgumentError.value(code, 'code', 'Must be a six-digit OTP.');
+    }
+    final response = await _request(
+      'POST',
+      '/v1/auth/otp/verify',
+      body: {
+        'challengeId': challengeId,
+        'phoneE164': phoneE164,
+        'code': code,
+      },
+      authenticated: false,
+    );
+    final tokens = response['tokens'];
+    if (tokens is! Map<String, dynamic>) {
+      throw const FormatException('OTP verification response did not contain a tokens object.');
+    }
+    final access = tokens['accessToken']?.toString();
+    final refresh = tokens['refreshToken']?.toString();
+    if (access == null || access.isEmpty || refresh == null || refresh.isEmpty) {
+      throw const FormatException('OTP verification response did not contain valid session tokens.');
+    }
+    await _tokenStore.writeTokens(accessToken: access, refreshToken: refresh);
+  }
 
   Future<void> refreshSession() async {
     final refresh = await _tokenStore.readRefreshToken();
