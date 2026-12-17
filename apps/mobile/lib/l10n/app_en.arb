@@ -140,5 +140,9 @@
   "newRideRequestNotification": "New taxi request",
   "rideHistoryLoadFailed": "Ride history could not be loaded.",
   "noRideHistory": "You do not have any rides yet.",
-  "pickupLocation": "Pickup location"
+  "pickupLocation": "Pickup location",
+  "driverLocationBackgroundDisclosure": "When you go online, your location is sent to the server for passenger matching. Location updates continue while the app is in the background; Android shows an ongoing location notification. Select “Allow all the time” for location permission. You can go offline whenever you choose.",
+  "backgroundLocationPermissionTitle": "Background location permission required",
+  "backgroundLocationPermissionBody": "To stay online as a driver, change the app's location permission to “Allow all the time” in system settings. You cannot go online without this permission.",
+  "openSettings": "Open settings"
 }
