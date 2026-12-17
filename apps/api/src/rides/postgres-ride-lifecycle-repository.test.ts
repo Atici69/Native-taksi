@@ -10,6 +10,7 @@ function fakePool(options: {
   distance?: string;
   meterDevice?: boolean;
   participant?: boolean;
+  feeEnabled?: boolean;
 } = {}) {
   const calls: string[] = [];
   const client = {
@@ -46,13 +47,18 @@ function fakePool(options: {
     query: async (sql: string) => {
       calls.push(sql);
       if (sql.includes("SELECT id::text FROM rides WHERE passenger_user_id")) return { rows: [{ id: "ride-1" }], rowCount: 1 };
-      if (sql.includes("WHERE id = $1 AND (passenger_user_id")) return { rows: [{
+      if (sql.includes("WHERE r.id = $1 AND (r.passenger_user_id")) return { rows: [{
         id: "ride-1", status: "completed", passenger_user_id: "passenger-1",
         driver_user_id: "driver-1", vehicle_id: "vehicle-1",
         pickup_latitude: "41.0", pickup_longitude: "29.0",
         destination_latitude: null, destination_longitude: null,
         requested_at: now, accepted_at: now, arrived_at: now, started_at: now,
         completed_at: now, meter_fare_minor: "18450", meter_fare_currency: "TRY",
+        passenger_service_fee_enabled: options.feeEnabled ?? false,
+        passenger_service_fee_base_minor: options.feeEnabled ? "2000" : null,
+        passenger_service_fee_vat_rate_bps: options.feeEnabled ? 2000 : null,
+        passenger_service_fee_vat_minor: options.feeEnabled ? "400" : null,
+        passenger_service_fee_total_minor: options.feeEnabled ? "2400" : null,
       }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     },
@@ -116,4 +122,23 @@ test("ride history is participant scoped and includes verified fare snapshot", a
   assert.equal(ride?.meterFareCurrency, "TRY");
   const history = await repository.listRides("passenger-1");
   assert.equal(history.length, 1);
+});
+
+test("ride detail exposes passenger service fee separately from meter fare", async () => {
+  const { pool } = fakePool({ feeEnabled: true });
+  const ride = await new PostgresRideLifecycleRepository(pool).getRide("ride-1", "passenger-1");
+  assert.equal(ride?.meterFareMinor, 18450);
+  assert.deepEqual(ride?.passengerServiceFee, {
+    baseMinor: 2000,
+    vatRateBps: 2000,
+    vatMinor: 400,
+    totalMinor: 2400,
+    currency: "TRY",
+  });
+});
+
+test("ride detail hides disabled passenger service fee snapshot", async () => {
+  const { pool } = fakePool({ feeEnabled: false });
+  const ride = await new PostgresRideLifecycleRepository(pool).getRide("ride-1", "passenger-1");
+  assert.equal(ride?.passengerServiceFee, null);
 });
