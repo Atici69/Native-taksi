@@ -166,7 +166,7 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       padding: const EdgeInsets.all(18),
-                      child: const Column(
+                      child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.map_outlined, size: 42),
