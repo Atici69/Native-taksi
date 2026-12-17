@@ -24,3 +24,13 @@ flutter run
 - Native foreground GPS permission and current-position retrieval are implemented; live map rendering and backend location streaming are not connected yet.
 - Authentication, dispatch, payments, wallet and messaging are not connected yet.
 - The app does not calculate or emulate a certified taximeter fare. Actual fare must come from a compliant, approved taximeter / taxi financial device integration.
+
+
+## API istemcisi
+
+- Native API istemcisi `lib/data/tag_api_client.dart` içindedir.
+- Access/refresh tokenları Android Keystore/iOS Keychain tabanlı `flutter_secure_storage` ile saklanır; SharedPreferences veya düz metin dosyası kullanılmaz.
+- API adresi build sırasında `--dart-define=API_BASE_URL=https://api.example.tld` ile verilmelidir. Üretim dışı HTTP yalnızca `localhost`/Android emulator `10.0.2.2` için kabul edilir.
+- İsteklerde bearer token, idempotency key ve JSON hata kodu yönetimi bulunur.
+- OTP, refresh ve provider-dependent endpoint'ler backend SMS/translation/storage adapter'ları bağlanana kadar canlı işlev olarak kabul edilmemelidir.
+- Bu PR API istemci katmanını ve secure storage'ı ekler; mevcut ekranlar henüz bu client'a bağlanmış değildir. Gerçek kullanıcı akışı ve ekran entegrasyonu ayrı PR'dır.
