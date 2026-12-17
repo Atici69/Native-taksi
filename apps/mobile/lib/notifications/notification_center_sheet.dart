@@ -40,7 +40,6 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         _error = null;
         _loading = false;
       });
-      widget.onChanged();
     } catch (_) {
       if (mounted) {
         setState(() {
