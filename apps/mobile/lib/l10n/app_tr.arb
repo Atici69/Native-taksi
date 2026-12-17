@@ -84,5 +84,14 @@
   "activeRideTitle": "Aktif yolculuk",
   "markDriverArrived": "Yolcuya ulaştım",
   "startRide": "Yolculuğu başlat",
-  "meterCompletionPending": "Yolculuğu tamamlamak için onaylı taksimetre cihazı entegrasyonu gerekir. Uygulama ücret hesaplamaz."
+  "meterCompletionPending": "Yolculuğu tamamlamak için onaylı taksimetre cihazı entegrasyonu gerekir. Uygulama ücret hesaplamaz.",
+  "rideStatusRefreshFailed": "Yolculuk durumu güncellenemedi.",
+  "rideCancelled": "Yolculuk çağrın iptal edildi.",
+  "rideCancelFailed": "Yolculuk çağrısı iptal edilemedi.",
+  "rideRequestedStatus": "Yolculuk talebin sürücülere iletildi.",
+  "rideCompletedStatus": "Yolculuk tamamlandı.",
+  "rideCancelledStatus": "Yolculuk iptal edildi.",
+  "rideStatusFromServer": "Durum bilgisi sunucudan alınır.",
+  "cancelRideRequest": "Çağrıyı iptal et",
+  "activeRideExists": "Devam eden bir yolculuğun var. Yeni çağrı oluşturmadan önce mevcut yolculuğu tamamla veya iptal et."
 }

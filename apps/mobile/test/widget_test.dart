@@ -72,6 +72,8 @@ class FakeAuthGateway implements AuthGateway {
 
   String? arrivedRideId;
   String? startedRideId;
+  String? cancelledRideId;
+  String? cancellationReason;
 
   @override
   Future<void> acceptRide(String rideId) async {
@@ -99,6 +101,17 @@ class FakeAuthGateway implements AuthGateway {
   @override
   Future<void> startRide(String rideId) async {
     startedRideId = rideId;
+  }
+
+  @override
+  Future<Map<String, dynamic>> getRide(String rideId) async => {
+    'ride': {'rideId': rideId, 'status': 'requested'},
+  };
+
+  @override
+  Future<void> cancelRide(String rideId, {required String reason}) async {
+    cancelledRideId = rideId;
+    cancellationReason = reason;
   }
 
   @override
@@ -226,6 +239,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(gateway.startedRideId, 'ride-1');
     expect(find.textContaining('onaylı taksimetre cihazı'), findsOneWidget);
+  });
+
+  testWidgets('passenger requests a taxi, sees server status and can cancel', (tester) async {
+    final gateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Taksi çağır').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.text('Devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(gateway.lastLatitude, 41.0);
+    expect(gateway.lastLongitude, 29.0);
+    expect(find.text('Yolculuk talebin sürücülere iletildi.'), findsOneWidget);
+
+    final cancelButton = find.text('Çağrıyı iptal et');
+    await tester.ensureVisible(cancelButton);
+    await tester.pump();
+    await tester.tap(cancelButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(gateway.cancelledRideId, 'test-ride');
+    expect(gateway.cancellationReason, 'passenger_cancelled');
+    expect(find.text('Yolculuk iptal edildi.'), findsOneWidget);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
