@@ -45,11 +45,12 @@ function hashRateLimitSubject(secret: string, value: string): string {
 
 async function applyRateLimit(
   client: PoolClient, secret: string, phoneE164: string, ip: string, now: Date,
+  action: "request" | "verify" = "request",
 ): Promise<boolean> {
   const windowStartedAt = new Date(Math.floor(now.getTime() / 600_000) * 600_000);
   const subjects = [
-    { hash: hashRateLimitSubject(secret, `phone:${phoneE164}`), action: "otp_phone", limit: 3 },
-    { hash: hashRateLimitSubject(secret, `ip:${ip}`), action: "otp_ip", limit: 10 },
+    { hash: hashRateLimitSubject(secret, `phone:${phoneE164}`), action: action === "request" ? "otp_request_phone" : "otp_verify_phone", limit: action === "request" ? 3 : 10 },
+    { hash: hashRateLimitSubject(secret, `ip:${ip}`), action: action === "request" ? "otp_request_ip" : "otp_verify_ip", limit: action === "request" ? 10 : 30 },
   ];
   let allowed = true;
   for (const subject of subjects) {
@@ -146,6 +147,11 @@ export async function registerAuthRoutes(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const rateAllowed = await applyRateLimit(client, otpHmacSecret, parsed.data.phoneE164, request.ip, new Date(), "verify");
+      if (!rateAllowed) {
+        await client.query("COMMIT");
+        return reply.code(429).send({ error: "otp_rate_limited" });
+      }
       const selected = await client.query<{
         id: string; phone_e164: string; code_hmac: string; expires_at: Date;
         attempts: number; max_attempts: number; consumed_at: Date | null;
