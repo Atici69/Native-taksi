@@ -435,7 +435,6 @@ void main() {
       throwsArgumentError,
     );
   });
-}
 
 
   test('push token registration and revocation use authenticated endpoints', () async {
@@ -477,3 +476,5 @@ void main() {
     );
     client.close();
   });
+
+}
