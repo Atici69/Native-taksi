@@ -372,7 +372,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         _offersTimer?.cancel();
         _offersTimer = Timer.periodic(
           const Duration(seconds: 5),
-          (_) => _loadDriverOffers(),
+          (_) => _loadDriverOffers(showError: false),
         );
         _showMessage(l10n.driverOnline);
       } else {
@@ -382,7 +382,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         _offersTimer = null;
         await widget.gateway.setDriverPresence(online: false);
         if (!mounted) return;
-        setState(() => _driverOnline = false);
+        setState(() {
+          _driverOnline = false;
+          _driverOffers = [];
+        });
         _showMessage(l10n.driverOffline);
       }
     } on LocationServiceException catch (error) {
@@ -400,16 +403,16 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _loadDriverOffers() async {
+  Future<void> _loadDriverOffers({bool showError = true}) async {
     if (!_driverOnline || _loadingOffers || _acceptingRide) return;
     setState(() => _loadingOffers = true);
     try {
       final offers = await widget.gateway.driverOffers();
       if (mounted) setState(() => _driverOffers = offers);
     } on ApiException {
-      if (mounted) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
+      if (mounted && showError) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
     } catch (_) {
-      if (mounted) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
+      if (mounted && showError) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
     } finally {
       if (mounted) setState(() => _loadingOffers = false);
     }
@@ -466,7 +469,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       // The server-side location lease expires independently if offline cannot be sent.
     }
     if (mounted) {
-      setState(() => _driverOnline = false);
+      setState(() {
+        _driverOnline = false;
+        _driverOffers = [];
+      });
       _showMessage(AppLocalizations.of(context)!.driverLocationLost);
     }
   }
@@ -474,13 +480,18 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   Future<void> _goOfflineForBackground() async {
     _locationTimer?.cancel();
     _locationTimer = null;
+    _offersTimer?.cancel();
+    _offersTimer = null;
     try {
       await widget.gateway.setDriverPresence(online: false);
     } catch (_) {
       // The server-side location lease expires independently if offline cannot be sent.
     }
     if (mounted) {
-      setState(() => _driverOnline = false);
+      setState(() {
+        _driverOnline = false;
+        _driverOffers = [];
+      });
       _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
     }
   }
