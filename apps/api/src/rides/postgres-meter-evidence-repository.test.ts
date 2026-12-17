@@ -86,7 +86,7 @@ test("verified authorized meter evidence completes ride and records immutable tr
   assert.ok(calls.some((call) => call.sql.startsWith("INSERT INTO meter_transactions")));
   assert.ok(calls.some((call) => call.sql.includes("meter_signature_verified = true")));
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO ride_events")));
-  assert.ok(calls.includes("COMMIT"));
+  assert.ok(calls.some((call) => call.sql === "COMMIT"));
 });
 
 test("invalid provider signature, wrong driver, unknown device and old timestamp cannot complete", async () => {
