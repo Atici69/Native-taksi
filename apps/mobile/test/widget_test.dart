@@ -197,6 +197,12 @@ class FakeAuthGateway implements AuthGateway {
     return passengerServiceFeeSettings();
   }
 
+  final List<Map<String, dynamic>> testRides = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> rideHistory({int limit = 30}) async =>
+      testRides.take(limit).toList(growable: false);
+
   final List<Map<String, dynamic>> testNotifications = [];
 
   @override
