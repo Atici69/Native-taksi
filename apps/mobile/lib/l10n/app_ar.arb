@@ -65,5 +65,14 @@
   "driverOffline": "أصبحت غير متصل الآن.",
   "driverLocationConsentTitle": "مشاركة موقع السائق",
   "driverLocationLost": "تعذر تحديث الموقع. تم تحويلك إلى وضع عدم الاتصال حفاظًا على السلامة.",
-  "driverBackgroundOffline": "تم تحويلك إلى وضع عدم الاتصال لأن التطبيق انتقل إلى الخلفية."
+  "driverBackgroundOffline": "تم تحويلك إلى وضع عدم الاتصال لأن التطبيق انتقل إلى الخلفية.",
+  "refreshOffers": "تحديث",
+  "goOnlineForOffers": "اتصل بالإنترنت لرؤية طلبات الرحلات الواردة.",
+  "noRideOffers": "لا توجد طلبات رحلات جديدة حاليًا.",
+  "rideOfferTitle": "طلب رحلة جديد",
+  "pickupDistance": "المسافة إلى نقطة الالتقاط",
+  "acceptRide": "قبول",
+  "rideAccepted": "لقد قبلت طلب الرحلة.",
+  "rideAcceptFailed": "تعذر قبول الرحلة. ربما انتهت صلاحيتها أو تم إسنادها إلى سائق آخر.",
+  "driverOffersFailed": "تعذر تحميل طلبات الرحلات الواردة."
 }
