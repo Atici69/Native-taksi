@@ -15,6 +15,8 @@ import { PostgresMeterEvidenceRepository } from "../rides/postgres-meter-evidenc
 import type { MeterEvidenceVerifier } from "../rides/lifecycle.js";
 import { PostgresRideMessagingRepository } from "../messaging/postgres-ride-messaging-repository.js";
 import type { TranslationProvider } from "../messaging/translation-provider.js";
+import { PostgresDriverOnboardingRepository, type DriverDocumentType } from "../identity/driver-onboarding.js";
+import type { PrivateDocumentStorageProvider } from "../identity/private-document-storage.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -28,6 +30,8 @@ export interface ProtectedRouteDependencies {
   tariffs: PostgresTariffRepository;
   meterEvidence?: { repository: PostgresMeterEvidenceRepository; verifier: MeterEvidenceVerifier };
   messaging?: { repository: PostgresRideMessagingRepository; translator?: TranslationProvider };
+  driverOnboarding: PostgresDriverOnboardingRepository;
+  documentStorage?: PrivateDocumentStorageProvider;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -59,6 +63,24 @@ const consentSchema = z.object({ granted: z.boolean() }).strict();
 const topUpSchema = z.object({
   amountMinor: z.number().int().safe().positive(),
   externalReference: z.string().trim().min(1).max(160),
+}).strict();
+
+const vehicleRegistrationSchema = z.object({
+  plateNumber: z.string().trim().min(5).max(16),
+  make: z.string().trim().min(1).max(80),
+  model: z.string().trim().min(1).max(80),
+  modelYear: z.number().int().min(1980).max(2100).optional(),
+}).strict();
+
+const documentUploadIntentSchema = z.object({
+  documentType: z.enum(["identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization", "other"]),
+  contentType: z.enum(["application/pdf", "image/jpeg", "image/png"]),
+  sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
+}).strict();
+
+const documentFinalizeSchema = z.object({
+  documentType: z.enum(["identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization", "other"]),
+  objectKey: z.string().trim().min(1).max(500),
 }).strict();
 
 const messageSchema = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
@@ -164,6 +186,112 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.post("/v1/driver/applications", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    try {
+      const result = await dependencies.driverOnboarding.createOrGetApplication(user.userId, new Date());
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "driver_application_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/applications/submit", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    try {
+      await dependencies.driverOnboarding.submitApplication(user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "driver_application_submission_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/vehicles", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = vehicleRegistrationSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const vehicleId = await dependencies.driverOnboarding.createVehicle(user.userId, parsed.data, new Date());
+      return reply.code(201).send({ vehicleId, approvalStatus: "pending" });
+    } catch {
+      return reply.code(409).send({ error: "vehicle_registration_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/vehicles/:vehicleId/activate", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ vehicleId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.driverOnboarding.activateOwnVehicle(user.userId, params.data.vehicleId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "vehicle_activation_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/documents/upload-intent", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = documentUploadIntentSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    if (!dependencies.documentStorage) return reply.code(503).send({ error: "private_document_storage_not_configured" });
+    try {
+      const intent = await dependencies.driverOnboarding.createDocumentUploadIntent({
+        authenticatedDriverId: user.userId,
+        ...parsed.data,
+        now: new Date(),
+        storage: dependencies.documentStorage,
+      });
+      return reply.code(200).send(intent);
+    } catch {
+      return reply.code(409).send({ error: "document_upload_intent_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/documents/finalize", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = documentFinalizeSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    if (!dependencies.documentStorage) return reply.code(503).send({ error: "private_document_storage_not_configured" });
+    try {
+      const documentId = await dependencies.driverOnboarding.finalizeDocumentUpload({
+        authenticatedDriverId: user.userId,
+        documentType: parsed.data.documentType as DriverDocumentType,
+        objectKey: parsed.data.objectKey,
+        now: new Date(),
+        storage: dependencies.documentStorage,
+      });
+      return reply.code(201).send({ documentId, status: "pending_review" });
+    } catch {
+      return reply.code(409).send({ error: "document_finalize_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/driver-applications/:applicationId/start-review", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ applicationId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.driverReviews.beginReview(params.data.applicationId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "driver_review_start_rejected" });
+    }
+  });
 
   app.get("/v1/rides/:rideId/messages", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
