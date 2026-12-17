@@ -1,4 +1,4 @@
-CREATE TYPE campaign_status AS ENUM ('draft', 'active', 'paused', 'ended');
+CREATE TYPE campaign_status AS ENUM ('draft', 'approved', 'active', 'paused', 'ended');
 CREATE TYPE campaign_audience AS ENUM ('all', 'passenger', 'driver');
 CREATE TYPE campaign_claim_status AS ENUM ('claimed', 'approved', 'rejected');
 CREATE TYPE referral_attribution_status AS ENUM ('pending', 'qualified', 'rejected');
@@ -24,7 +24,9 @@ CREATE TABLE campaigns (
   CHECK (
     (status = 'draft' AND approved_by IS NULL AND approved_at IS NULL AND published_at IS NULL)
     OR
-    (status <> 'draft' AND approved_by IS NOT NULL AND approved_at IS NOT NULL AND published_at IS NOT NULL)
+    (status = 'approved' AND approved_by IS NOT NULL AND approved_at IS NOT NULL AND published_at IS NULL)
+    OR
+    (status IN ('active', 'paused', 'ended') AND approved_by IS NOT NULL AND approved_at IS NOT NULL AND published_at IS NOT NULL)
   )
 );
 
