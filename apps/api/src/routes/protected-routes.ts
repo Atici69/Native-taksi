@@ -13,6 +13,8 @@ import { PostgresTariffRepository } from "../tariff/postgres-tariff-repository.j
 import { estimateFare } from "../tariff/estimate.js";
 import { PostgresMeterEvidenceRepository } from "../rides/postgres-meter-evidence-repository.js";
 import type { MeterEvidenceVerifier } from "../rides/lifecycle.js";
+import { PostgresRideMessagingRepository } from "../messaging/postgres-ride-messaging-repository.js";
+import type { TranslationProvider } from "../messaging/translation-provider.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -25,6 +27,7 @@ export interface ProtectedRouteDependencies {
   notifications: PostgresNotificationRepository;
   tariffs: PostgresTariffRepository;
   meterEvidence?: { repository: PostgresMeterEvidenceRepository; verifier: MeterEvidenceVerifier };
+  messaging?: { repository: PostgresRideMessagingRepository; translator?: TranslationProvider };
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -57,6 +60,8 @@ const topUpSchema = z.object({
   amountMinor: z.number().int().safe().positive(),
   externalReference: z.string().trim().min(1).max(160),
 }).strict();
+
+const messageSchema = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
 
 const meterDeviceRegistrationSchema = z.object({
   vehicleId: z.string().uuid(),
@@ -159,6 +164,48 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.get("/v1/rides/:rideId/messages", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }).safeParse(request.query);
+    if (!params.success || !query.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const messages = await dependencies.messaging?.repository.getMessages({
+        rideId: params.data.rideId,
+        authenticatedUserId: user.userId,
+        limit: query.data.limit,
+      });
+      if (!messages) return reply.code(503).send({ error: "messaging_not_configured" });
+      return { messages };
+    } catch {
+      return reply.code(403).send({ error: "message_history_forbidden" });
+    }
+  });
+
+  app.post("/v1/rides/:rideId/messages", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const parsed = messageSchema.safeParse(request.body);
+    const key = idempotencyKey(request);
+    if (!params.success || !parsed.success || !key) return reply.code(400).send({ error: "invalid_request" });
+    if (!dependencies.messaging) return reply.code(503).send({ error: "messaging_not_configured" });
+    try {
+      const message = await dependencies.messaging.repository.sendMessage({
+        rideId: params.data.rideId,
+        authenticatedSenderId: user.userId,
+        body: parsed.data.body,
+        idempotencyKey: key,
+        now: new Date(),
+        ...(dependencies.messaging.translator ? { translator: dependencies.messaging.translator } : {}),
+      });
+      return reply.code(201).send({ message });
+    } catch {
+      return reply.code(409).send({ error: "message_send_rejected" });
+    }
+  });
 
   app.post("/v1/admin/meter-devices", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
