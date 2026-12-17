@@ -9,7 +9,7 @@ const requiredTypes = [
   "identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization",
 ];
 
-function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean } = {}) {
+function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean; intentStatus?: string } = {}) {
   const calls: string[] = [];
   const client = {
     query: async (sql: string) => {
@@ -21,13 +21,13 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
           : { rows: [], rowCount: 0 };
       }
       if (sql.includes("INSERT INTO driver_applications")) return { rows: [{ id: "application-1", status: "draft" }], rowCount: 1 };
-      if (sql.includes("FROM driver_application_documents")) {
+      if (sql.includes("SELECT DISTINCT document_type FROM driver_application_documents")) {
         const types = options.missingDocuments ? requiredTypes.slice(1) : requiredTypes;
         return { rows: types.map((document_type) => ({ document_type })), rowCount: types.length };
       }
       if (sql.includes("FROM vehicles WHERE driver_user_id")) return { rows: [{}], rowCount: 1 };
       if (sql.includes("INSERT INTO vehicles")) return { rows: [{ id: "vehicle-1" }], rowCount: 1 };
-      if (sql.includes("FROM driver_document_upload_intents")) return { rows: [{ id: "intent-1", application_id: "application-1", document_type: "identity", expected_content_type: "application/pdf", maximum_size_bytes: 2048, expires_at: new Date(now.getTime() + 300_000), status: "issued" }], rowCount: 1 };
+      if (sql.includes("FROM driver_document_upload_intents")) return { rows: [{ id: "intent-1", application_id: "application-1", document_type: "identity", expected_content_type: "application/pdf", maximum_size_bytes: 2048, expires_at: new Date(now.getTime() + 300_000), status: options.intentStatus ?? "issued" }], rowCount: 1 };
       if (sql.includes("SELECT 1 FROM driver_applications WHERE id = $1")) return { rows: [{}], rowCount: 1 };
       if (sql.includes("INSERT INTO driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
       if (sql.includes("SELECT id::text FROM driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
@@ -127,4 +127,17 @@ test("only the driver's own approved vehicle can be activated", async () => {
   const { pool, calls } = fakePool();
   await new PostgresDriverOnboardingRepository(pool).activateOwnVehicle("driver-1", "vehicle-1", now);
   assert.ok(calls.some((sql) => sql.includes("UPDATE vehicles SET is_active = true")));
+});
+
+test("repeated document finalization returns the existing document without duplicate metadata", async () => {
+  const { pool, calls } = fakePool({ existingApplication: true, intentStatus: "finalized" });
+  const id = await new PostgresDriverOnboardingRepository(pool).finalizeDocumentUpload({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    objectKey: "drivers/driver-1/identity/file-01",
+    now,
+    storage,
+  });
+  assert.equal(id, "document-1");
+  assert.ok(!calls.some((sql) => sql.includes("INSERT INTO driver_application_documents")));
 });
