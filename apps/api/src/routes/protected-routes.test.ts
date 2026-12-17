@@ -230,5 +230,3 @@ test("dealer can read own wallet balance while passenger cannot", async () => {
   assert.equal(denied.statusCode, 403);
   await passenger.app.close();
 });
-
-}
