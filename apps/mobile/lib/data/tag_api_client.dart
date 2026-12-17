@@ -359,5 +359,93 @@ class TagApiClient {
         },
       );
 
+  Future<Map<String, dynamic>> activateVehicle(String vehicleId) =>
+      _request(
+        'POST',
+        '/v1/driver/vehicles/${Uri.encodeComponent(vehicleId)}/activate',
+        body: const {},
+      );
+
+  Future<Map<String, dynamic>> createDocumentUploadIntent({
+    required String documentType,
+    required String contentType,
+    required int sizeBytes,
+  }) =>
+      _request(
+        'POST',
+        '/v1/driver/documents/upload-intent',
+        body: {
+          'documentType': documentType,
+          'contentType': contentType,
+          'sizeBytes': sizeBytes,
+        },
+      );
+
+  Future<Map<String, dynamic>> finalizeDocumentUpload({
+    required String documentType,
+    required String objectKey,
+  }) =>
+      _request(
+        'POST',
+        '/v1/driver/documents/finalize',
+        body: {
+          'documentType': documentType,
+          'objectKey': objectKey,
+        },
+      );
+
+  Future<Map<String, dynamic>> currentTariff({
+    required String regionCode,
+    required String vehicleClass,
+  }) =>
+      _request(
+        'GET',
+        '/v1/tariffs/current?regionCode=${Uri.encodeQueryComponent(regionCode)}&vehicleClass=${Uri.encodeQueryComponent(vehicleClass)}',
+        authenticated: false,
+      );
+
+  Future<Map<String, dynamic>> estimateFare({
+    required String regionCode,
+    required String vehicleClass,
+    required int distanceMeters,
+    required int durationSeconds,
+  }) =>
+      _request(
+        'POST',
+        '/v1/tariffs/estimate',
+        body: {
+          'regionCode': regionCode,
+          'vehicleClass': vehicleClass,
+          'distanceMeters': distanceMeters,
+          'durationSeconds': durationSeconds,
+        },
+      );
+
+  Future<Map<String, dynamic>> markNotificationRead(String notificationId) =>
+      _request(
+        'POST',
+        '/v1/notifications/${Uri.encodeComponent(notificationId)}/read',
+        body: const {},
+      );
+
+  Future<Map<String, dynamic>> provisionWalletAccounts() =>
+      _request('POST', '/v1/wallet/provision', body: const {});
+
+  Future<Map<String, dynamic>> dealerTopUpDriver({
+    required String driverId,
+    required int amountMinor,
+    required String externalReference,
+    String? idempotencyKey,
+  }) =>
+      _request(
+        'POST',
+        '/v1/dealer/drivers/${Uri.encodeComponent(driverId)}/wallet/topups',
+        body: {
+          'amountMinor': amountMinor,
+          'externalReference': externalReference,
+        },
+        extraHeaders: {'idempotency-key': idempotencyKey ?? newIdempotencyKey()},
+      );
+
   void close() => _client.close();
 }
