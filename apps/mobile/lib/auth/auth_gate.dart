@@ -25,6 +25,8 @@ abstract interface class AuthGateway {
   Future<void> markDriverArrived(String rideId);
   Future<void> startRide(String rideId);
   Future<Map<String, dynamic>> getRide(String rideId);
+  Future<List<Map<String, dynamic>>> rideMessages(String rideId);
+  Future<void> sendRideMessage(String rideId, String body);
   Future<void> cancelRide(String rideId, {required String reason});
   Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> setLocationConsent(bool granted);
@@ -123,6 +125,26 @@ class TagApiAuthGateway implements AuthGateway {
 
   @override
   Future<Map<String, dynamic>> getRide(String rideId) => client.getRide(rideId);
+
+  @override
+  Future<List<Map<String, dynamic>>> rideMessages(String rideId) async {
+    final response = await client.rideMessages(rideId);
+    final rawMessages = response['messages'];
+    if (rawMessages is! List) {
+      throw const FormatException('Ride messages response did not contain a messages list.');
+    }
+    return rawMessages.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Ride messages response contains an invalid item.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
+  }
+
+  @override
+  Future<void> sendRideMessage(String rideId, String body) async {
+    await client.sendRideMessage(rideId, body);
+  }
 
   @override
   Future<void> cancelRide(String rideId, {required String reason}) async {
