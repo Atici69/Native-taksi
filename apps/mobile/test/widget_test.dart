@@ -10,11 +10,17 @@ class FakeAuthGateway implements AuthGateway {
     this.authenticated = true,
     this.rideStatus = 'requested',
     this.feeEnabled = false,
+    this.userRoles = const ['passenger'],
   });
 
   final bool authenticated;
   final String rideStatus;
   final bool feeEnabled;
+  final List<String> userRoles;
+  bool passengerServiceFeeEnabled = false;
+  int passengerServiceFeeAmountMinor = 2000;
+  int passengerServiceFeeVatRateBps = 0;
+  String? lastFeeChangeReason;
   String? receivedCode;
   String? receivedChallenge;
   bool? lastOnline;
@@ -38,7 +44,10 @@ class FakeAuthGateway implements AuthGateway {
   Future<void> refreshSession() async {}
 
   @override
-  Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user'};
+  Future<Map<String, dynamic>> currentUser() async => {
+    'id': 'test-user',
+    'roles': userRoles,
+  };
 
   @override
   Future<String> requestOtp(String phoneE164, {required String language}) async =>
@@ -145,6 +154,47 @@ class FakeAuthGateway implements AuthGateway {
       'translationStatus': 'ready',
       'createdAt': DateTime.utc(2026, 12, 18),
     });
+  }
+
+  @override
+  Future<Map<String, dynamic>> passengerServiceFeeSettings() async => {
+    'settings': {
+      'enabled': passengerServiceFeeEnabled,
+      'amountMinor': passengerServiceFeeAmountMinor,
+      'vatRateBps': passengerServiceFeeVatRateBps,
+      'version': 1,
+      'updatedBy': null,
+      'updatedAt': DateTime.utc(2026, 12, 18).toIso8601String(),
+      'changeReason': 'initial_configuration',
+    },
+    'preview': {
+      'enabled': passengerServiceFeeEnabled,
+      'configVersion': 1,
+      'baseMinor': passengerServiceFeeEnabled ? passengerServiceFeeAmountMinor : 0,
+      'vatRateBps': passengerServiceFeeVatRateBps,
+      'vatMinor': passengerServiceFeeEnabled
+          ? passengerServiceFeeAmountMinor * passengerServiceFeeVatRateBps ~/ 10000
+          : 0,
+      'totalMinor': passengerServiceFeeEnabled
+          ? passengerServiceFeeAmountMinor +
+              passengerServiceFeeAmountMinor * passengerServiceFeeVatRateBps ~/ 10000
+          : 0,
+      'currency': 'TRY',
+    },
+  };
+
+  @override
+  Future<Map<String, dynamic>> updatePassengerServiceFeeSettings({
+    required bool enabled,
+    required int amountMinor,
+    required int vatRateBps,
+    required String reason,
+  }) async {
+    passengerServiceFeeEnabled = enabled;
+    passengerServiceFeeAmountMinor = amountMinor;
+    passengerServiceFeeVatRateBps = vatRateBps;
+    lastFeeChangeReason = reason;
+    return passengerServiceFeeSettings();
   }
 
   @override
