@@ -84,5 +84,13 @@
   "activeRideTitle": "الرحلة النشطة",
   "markDriverArrived": "وصلت إلى الموقع",
   "startRide": "ابدأ الرحلة",
-  "meterCompletionPending": "يلزم تكامل مع جهاز عداد أجرة معتمد لإكمال الرحلة. التطبيق لا يحسب الأجرة."
+  "meterCompletionPending": "يلزم تكامل مع جهاز عداد أجرة معتمد لإكمال الرحلة. التطبيق لا يحسب الأجرة.",
+  "rideStatusRefreshFailed": "تعذر تحديث حالة الرحلة.",
+  "rideCancelled": "تم إلغاء طلب الرحلة.",
+  "rideCancelFailed": "تعذر إلغاء طلب الرحلة.",
+  "rideRequestedStatus": "تم إرسال طلب الرحلة إلى السائقين.",
+  "rideCompletedStatus": "اكتملت الرحلة.",
+  "rideCancelledStatus": "تم إلغاء الرحلة.",
+  "rideStatusFromServer": "يتم جلب الحالة من الخادم.",
+  "cancelRideRequest": "إلغاء الطلب"
 }
