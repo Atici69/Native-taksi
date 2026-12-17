@@ -140,5 +140,9 @@
   "newRideRequestNotification": "Yeni taksi çağrısı",
   "rideHistoryLoadFailed": "Yolculuk geçmişi yüklenemedi.",
   "noRideHistory": "Henüz yolculuğun yok.",
-  "pickupLocation": "Alım noktası"
+  "pickupLocation": "Alım noktası",
+  "driverLocationBackgroundDisclosure": "Çevrim içi olduğunda konumun yolcu eşleştirmesi için sunucuya gönderilir. Uygulama arka plandayken de konum güncellemeleri sürer; Android'de konum hizmeti için kalıcı bildirim görünür. Bunun için konum izninde “Her zaman izin ver” seçilmelidir. Dilediğinde çevrim dışı olabilirsin.",
+  "backgroundLocationPermissionTitle": "Arka plan konum izni gerekli",
+  "backgroundLocationPermissionBody": "Sürücü çevrim içi durumunu korumak için uygulama ayarlarında konum iznini “Her zaman izin ver” olarak değiştir. İzin verilmezse çevrim içi olamazsın.",
+  "openSettings": "Ayarları aç"
 }

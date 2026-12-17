@@ -252,16 +252,19 @@ class FakeAuthGateway implements AuthGateway {
 }
 
 class FakeLocationGateway implements LocationGateway {
+  FakeLocationGateway({this.permission = LocationPermissionState.always});
+
+  final LocationPermissionState permission;
+  bool settingsOpened = false;
+
   @override
   Future<bool> isServiceEnabled() async => true;
 
   @override
-  Future<LocationPermissionState> checkPermission() async =>
-      LocationPermissionState.whileInUse;
+  Future<LocationPermissionState> checkPermission() async => permission;
 
   @override
-  Future<LocationPermissionState> requestPermission() async =>
-      LocationPermissionState.whileInUse;
+  Future<LocationPermissionState> requestPermission() async => permission;
 
   @override
   Future<DevicePosition> getCurrentPosition() async => DevicePosition(
@@ -270,6 +273,16 @@ class FakeLocationGateway implements LocationGateway {
         accuracyMeters: 5,
         timestamp: DateTime.utc(2026, 12, 17),
       );
+
+  @override
+  Stream<DevicePosition> getPositionStream({required bool background}) =>
+      const Stream.empty();
+
+  @override
+  Future<bool> openAppSettings() async {
+    settingsOpened = true;
+    return true;
+  }
 }
 
 void main() {
@@ -473,7 +486,7 @@ void main() {
 
     expect(find.text('Yolculuk geçmişi yüklenemedi.'), findsNothing);
     expect(find.text('Yolculuk tamamlandı.'), findsOneWidget);
-    await tester.tap(find.text('Tamamlandı'));
+    await tester.tap(find.text('Yolculuk tamamlandı.'));
     await tester.pumpAndSettle();
 
     expect(find.text('Taksimetre ücreti'), findsOneWidget);
@@ -562,6 +575,64 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Yönetim'), findsNothing);
+  });
+
+  testWidgets('driver remains online when app enters background with location stream active', (tester) async {
+    final authGateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: authGateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+    final onlineSwitch = find.byType(Switch);
+    await tester.ensureVisible(onlineSwitch);
+    await tester.pump();
+    await tester.tap(onlineSwitch);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(authGateway.lastOnline, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+
+    expect(authGateway.lastOnline, isTrue);
+  });
+
+  testWidgets('driver cannot go online without always-on location permission', (tester) async {
+    final gateway = FakeLocationGateway(permission: LocationPermissionState.whileInUse);
+    final authGateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: authGateway,
+      locationGateway: gateway,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+
+    final onlineSwitch = find.byType(Switch);
+    await tester.ensureVisible(onlineSwitch);
+    await tester.pump();
+    await tester.tap(onlineSwitch);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('Devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Arka plan konum izni gerekli'), findsOneWidget);
+    expect(authGateway.lastOnline, isNull);
+    await tester.tap(find.text('Ayarları aç'));
+    await tester.pumpAndSettle();
+    expect(gateway.settingsOpened, isTrue);
+    expect(authGateway.lastOnline, isNull);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {

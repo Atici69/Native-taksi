@@ -26,6 +26,18 @@ class FakeLocationGateway implements LocationGateway {
         accuracyMeters: 8,
         timestamp: DateTime.utc(2026, 12, 17),
       );
+
+  @override
+  Stream<DevicePosition> getPositionStream({required bool background}) =>
+      Stream.value(DevicePosition(
+        latitude: 41.0082,
+        longitude: 28.9784,
+        accuracyMeters: 8,
+        timestamp: DateTime.utc(2026, 12, 17),
+      ));
+
+  @override
+  Future<bool> openAppSettings() async => true;
 }
 
 void main() {
@@ -60,5 +72,28 @@ void main() {
       LocationService(gateway).getCurrentPosition(),
       throwsA(isA<LocationServiceException>()),
     );
+  });
+
+  test('requires always permission before starting background tracking', () async {
+    final gateway = FakeLocationGateway()
+      ..permission = LocationPermissionState.whileInUse;
+    await expectLater(
+      LocationService(gateway).startPositionStream(background: true),
+      throwsA(
+        isA<LocationServiceException>().having(
+          (error) => error.code,
+          'code',
+          'background_location_permission_required',
+        ),
+      ),
+    );
+  });
+
+  test('starts a location stream when always permission is granted', () async {
+    final gateway = FakeLocationGateway()
+      ..permission = LocationPermissionState.always;
+    final stream = await LocationService(gateway).startPositionStream(background: true);
+    final position = await stream.first;
+    expect(position.latitude, 41.0082);
   });
 }
