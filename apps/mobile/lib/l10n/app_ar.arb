@@ -131,5 +131,11 @@
   "invalidVatRate": "يجب أن تكون نسبة الضريبة بين 0 و100.",
   "reasonRequired": "سبب التغيير مطلوب.",
   "serviceFeeVatRequired": "يلزم تحديد نسبة ضريبة موجبة قبل تفعيل رسوم الخدمة.",
-  "feeCollectionNotConfigured": "يتحكم هذا المفتاح في احتساب الرسوم وتسجيلها في الرحلة فقط. لم يتم ربط تحصيل البطاقة أو النقد أو محفظة TAG بهذه الشاشة."
+  "feeCollectionNotConfigured": "يتحكم هذا المفتاح في احتساب الرسوم وتسجيلها في الرحلة فقط. لم يتم ربط تحصيل البطاقة أو النقد أو محفظة TAG بهذه الشاشة.",
+  "notificationCenter": "الإشعارات",
+  "noNotifications": "ليس لديك إشعارات بعد.",
+  "notificationsLoadFailed": "تعذر تحميل الإشعارات.",
+  "notificationReadFailed": "تعذر وضع علامة مقروء على الإشعار.",
+  "markNotificationRead": "تحديد كمقروء",
+  "newRideRequestNotification": "طلب سيارة أجرة جديد"
 }
