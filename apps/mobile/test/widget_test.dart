@@ -473,7 +473,7 @@ void main() {
 
     expect(find.text('Yolculuk geçmişi yüklenemedi.'), findsNothing);
     expect(find.text('Yolculuk tamamlandı.'), findsOneWidget);
-    await tester.tap(find.text('Tamamlandı'));
+    await tester.tap(find.text('Yolculuk tamamlandı.'));
     await tester.pumpAndSettle();
 
     expect(find.text('Taksimetre ücreti'), findsOneWidget);
