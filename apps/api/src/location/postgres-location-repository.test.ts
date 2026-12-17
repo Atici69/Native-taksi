@@ -58,7 +58,9 @@ const update = {
 test("driver can go online only with an active, funded wallet", async () => {
   const { pool, calls } = fakePool();
   await new PostgresDriverLocationRepository(pool).setOnline("driver-1", "vehicle-1");
-  assert.ok(calls.some((call) => call.sql.includes("FROM wallet_accounts") && call.sql.includes("FOR UPDATE")));
+  const presenceLock = calls.findIndex((call) => call.sql.includes("FROM driver_presence WHERE driver_user_id") && call.sql.includes("FOR UPDATE"));
+  const walletLock = calls.findIndex((call) => call.sql.includes("FROM wallet_accounts") && call.sql.includes("FOR UPDATE"));
+  assert.ok(presenceLock >= 0 && walletLock > presenceLock, "presence must be locked before wallet to match ride-acceptance lock order");
   assert.ok(calls.some((call) => call.sql.includes("FROM wallet_entries")));
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO driver_presence")));
 });
