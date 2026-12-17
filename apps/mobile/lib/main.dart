@@ -125,6 +125,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   String? _activeRideStatus;
   String? _activePassengerRideId;
   String? _passengerRideStatus;
+  int? _passengerMeterFareMinor;
+  PassengerServiceFeeBreakdown? _passengerServiceFee;
   Timer? _passengerRideTimer;
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
@@ -297,6 +299,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
             if (!_isDriver && _activePassengerRideId != null)
               _PassengerRideStatusCard(
                 status: _passengerRideStatus ?? 'requested',
+                meterFareMinor: _passengerMeterFareMinor,
+                serviceFee: _passengerServiceFee,
                 onRefresh: _refreshPassengerRide,
                 onCancel: _cancelPassengerRide,
                 onChat: () => _openRideChat(_activePassengerRideId!),
@@ -613,8 +617,17 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       final response = await widget.gateway.getRide(rideId);
       final ride = response['ride'];
       final status = ride is Map<String, dynamic> ? ride['status']?.toString() : null;
+      final meterFareRaw = ride is Map<String, dynamic> ? ride['meterFareMinor'] : null;
+      final meterFare = _safeMinorAmount(meterFareRaw);
+      final serviceFee = ride is Map<String, dynamic>
+          ? PassengerServiceFeeBreakdown.fromJson(ride['passengerServiceFee'])
+          : null;
       if (status != null && mounted) {
-        setState(() => _passengerRideStatus = status);
+        setState(() {
+          _passengerRideStatus = status;
+          _passengerMeterFareMinor = meterFare;
+          _passengerServiceFee = serviceFee;
+        });
         if (status == 'completed' || status == 'cancelled') {
           _passengerRideTimer?.cancel();
           _passengerRideTimer = null;
@@ -634,7 +647,11 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     try {
       await widget.gateway.cancelRide(rideId, reason: 'passenger_cancelled');
       if (!mounted) return;
-      setState(() => _passengerRideStatus = 'cancelled');
+      setState(() {
+        _passengerRideStatus = 'cancelled';
+        _passengerMeterFareMinor = null;
+        _passengerServiceFee = null;
+      });
       _passengerRideTimer?.cancel();
       _passengerRideTimer = null;
       _showMessage(l10n.rideCancelled);
@@ -698,6 +715,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       setState(() {
         _activePassengerRideId = rideId;
         _passengerRideStatus = 'requested';
+        _passengerMeterFareMinor = null;
+        _passengerServiceFee = null;
       });
       _passengerRideTimer?.cancel();
       _passengerRideTimer = Timer.periodic(
@@ -983,15 +1002,57 @@ class _DriverActiveRideCard extends StatelessWidget {
   }
 }
 
+int? _safeMinorAmount(Object? raw) {
+  final amount = raw is int ? raw : raw is String ? int.tryParse(raw) : null;
+  return amount != null && amount >= 0 && amount <= 9007199254740991 ? amount : null;
+}
+
+String formatTryMinor(int amountMinor) {
+  final lira = amountMinor ~/ 100;
+  final kurus = (amountMinor % 100).toString().padLeft(2, '0');
+  return '$lira,$kurus ₺';
+}
+
+class PassengerServiceFeeBreakdown {
+  const PassengerServiceFeeBreakdown({
+    required this.baseMinor,
+    required this.vatMinor,
+    required this.totalMinor,
+  });
+
+  final int baseMinor;
+  final int vatMinor;
+  final int totalMinor;
+
+  static PassengerServiceFeeBreakdown? fromJson(Object? raw) {
+    if (raw is! Map<String, dynamic> || raw['currency'] != 'TRY') return null;
+    final base = _safeMinorAmount(raw['baseMinor']);
+    final vat = _safeMinorAmount(raw['vatMinor']);
+    final total = _safeMinorAmount(raw['totalMinor']);
+    if (base == null || vat == null || total == null || base + vat != total || total == 0) {
+      return null;
+    }
+    return PassengerServiceFeeBreakdown(
+      baseMinor: base,
+      vatMinor: vat,
+      totalMinor: total,
+    );
+  }
+}
+
 class _PassengerRideStatusCard extends StatelessWidget {
   const _PassengerRideStatusCard({
     required this.status,
     required this.onRefresh,
     required this.onCancel,
     required this.onChat,
+    this.meterFareMinor,
+    this.serviceFee,
   });
 
   final String status;
+  final int? meterFareMinor;
+  final PassengerServiceFeeBreakdown? serviceFee;
   final VoidCallback onRefresh;
   final VoidCallback onCancel;
   final VoidCallback onChat;
@@ -1017,6 +1078,19 @@ class _PassengerRideStatusCard extends StatelessWidget {
             Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
             const SizedBox(height: 8),
             Text(l10n.rideStatusFromServer),
+            if (status == 'completed' && meterFareMinor != null) ...[
+              const SizedBox(height: 12),
+              Text('${l10n.meterFare}: ${formatTryMinor(meterFareMinor!)}'),
+            ],
+            if (status == 'completed' && serviceFee != null) ...[
+              const SizedBox(height: 8),
+              Text('${l10n.passengerServiceFee}: ${formatTryMinor(serviceFee!.baseMinor)}'),
+              Text('${l10n.serviceFeeVat}: ${formatTryMinor(serviceFee!.vatMinor)}'),
+              Text(
+                '${l10n.serviceFeeTotal}: ${formatTryMinor(serviceFee!.totalMinor)}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [

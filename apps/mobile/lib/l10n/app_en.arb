@@ -109,5 +109,9 @@
   "messagesLoadFailed": "Messages could not be loaded.",
   "translationPending": "Translation is pending; the original message is shown.",
   "youLabel": "You",
-  "otherLabel": "Other participant"
+  "otherLabel": "Other participant",
+  "meterFare": "Taximeter fare",
+  "passengerServiceFee": "TAG Taksi service fee",
+  "serviceFeeVat": "Service fee VAT",
+  "serviceFeeTotal": "Service fee total"
 }

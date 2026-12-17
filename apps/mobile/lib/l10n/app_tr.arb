@@ -109,5 +109,9 @@
   "messagesLoadFailed": "Mesajlar yüklenemedi.",
   "translationPending": "Çeviri bekleniyor; orijinal mesaj gösteriliyor.",
   "youLabel": "Sen",
-  "otherLabel": "Karşı taraf"
+  "otherLabel": "Karşı taraf",
+  "meterFare": "Taksimetre ücreti",
+  "passengerServiceFee": "TAG Taksi hizmet bedeli",
+  "serviceFeeVat": "Hizmet bedeli KDV tutarı",
+  "serviceFeeTotal": "Hizmet bedeli toplamı"
 }

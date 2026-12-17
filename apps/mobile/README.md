@@ -101,3 +101,11 @@ flutter run
 - Ekran mesaj listesini beş saniyede bir yeniler ve gönderimden sonra sunucu listesini tekrar okur.
 - Sunucu çeviri sağlayıcısı hazırsa alıcı diline çevrilmiş metin gösterilir. Çeviri bekliyor/başarısızsa orijinal metin gösterilir ve durum kullanıcıya açıkça belirtilir; uygulama sahte çeviri üretmez.
 - Bu mobil ekran gerçek API gateway'ine bağlıdır. Otomatik çeviri kalitesi ve kullanılabilirliği backend'de onaylı bir TranslationProvider yapılandırılmasına bağlıdır.
+
+
+## Yolcu yolculuk dökümünde hizmet bedeli
+
+- Tamamlanmış yolculuk detayından gelen doğrulanmış taksimetre ücreti ayrı satırda gösterilir.
+- Backend'in etkin hizmet bedeli snapshot'ı varsa bedel, KDV tutarı ve hizmet bedeli toplamı ayrıca gösterilir.
+- Hizmet bedeli pasifse veya snapshot yoksa yolcu ekranında bu satırlar gösterilmez.
+- Bu ekran yalnızca sunucunun kayıtlarını gösterir; tahsilat yapmaz ve taksimetre tutarına hizmet bedeli eklemez.

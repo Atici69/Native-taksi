@@ -6,10 +6,15 @@ import 'package:tag_taksi/location/location_service.dart';
 import 'package:tag_taksi/main.dart';
 
 class FakeAuthGateway implements AuthGateway {
-  FakeAuthGateway({this.authenticated = true, this.rideStatus = 'requested'});
+  FakeAuthGateway({
+    this.authenticated = true,
+    this.rideStatus = 'requested',
+    this.feeEnabled = false,
+  });
 
   final bool authenticated;
   final String rideStatus;
+  final bool feeEnabled;
   String? receivedCode;
   String? receivedChallenge;
   bool? lastOnline;
@@ -103,7 +108,21 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   Future<Map<String, dynamic>> getRide(String rideId) async => {
-    'ride': {'rideId': rideId, 'status': rideStatus},
+    'ride': {
+      'rideId': rideId,
+      'status': rideStatus,
+      'meterFareMinor': feeEnabled ? 18450 : null,
+      'meterFareCurrency': feeEnabled ? 'TRY' : null,
+      'passengerServiceFee': feeEnabled
+          ? {
+              'baseMinor': 2000,
+              'vatRateBps': 2000,
+              'vatMinor': 400,
+              'totalMinor': 2400,
+              'currency': 'TRY',
+            }
+          : null,
+    },
   };
 
   final List<Map<String, dynamic>> testMessages = [];
@@ -281,6 +300,34 @@ void main() {
     expect(gateway.cancelledRideId, 'test-ride');
     expect(gateway.cancellationReason, 'passenger_cancelled');
     expect(find.text('Yolculuk iptal edildi.'), findsOneWidget);
+  });
+
+  testWidgets('completed passenger ride shows meter fare and service fee separately', (tester) async {
+    final gateway = FakeAuthGateway(rideStatus: 'completed', feeEnabled: true);
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    final callTaxiButton = find.text('Taksi çağır').last;
+    await tester.ensureVisible(callTaxiButton);
+    await tester.pumpAndSettle();
+    await tester.tap(callTaxiButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Varış noktası olmadan devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Taksimetre ücreti: 184,50 ₺'), findsOneWidget);
+    expect(find.text('TAG Taksi hizmet bedeli: 20,00 ₺'), findsOneWidget);
+    expect(find.text('Hizmet bedeli KDV tutarı: 4,00 ₺'), findsOneWidget);
+    expect(find.text('Hizmet bedeli toplamı: 24,00 ₺'), findsOneWidget);
   });
 
   testWidgets('passenger can send a message during an accepted ride', (tester) async {
