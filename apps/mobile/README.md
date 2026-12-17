@@ -72,3 +72,12 @@ flutter run
 - Teklif kabul edilince aktif yolculuk kartı açılır.
 - Sürücü alım noktasına vardığını sunucuya bildirir ve ardından yolculuğu başlatır.
 - Uygulama taksimetre ücreti üretmez veya elle tamamlanmış ücret kabul etmez. Yolculuğun tamamlanması, doğrulanmış taksimetre cihazı entegrasyonu ve imzalı ölçüm kaydı hazır olana kadar kapalıdır.
+
+
+## Yolcu yolculuk durumu
+
+- Çağrı oluşturulduktan sonra uygulama yolculuk durumunu sunucudan 5 saniyede bir yeniler.
+- Yolcu talep, sürücü kabulü, sürücü varışı, yolculuk başlangıcı, tamamlanma ve iptal durumlarını sunucu yanıtına göre görür.
+- Devam eden bir yolculuk varken ikinci çağrı oluşturulması engellenir.
+- Yolcu, talep aşamasındaki çağrıyı uygulama üzerinden iptal edebilir.
+- Uygulama ücret tahmini veya taksimetre tutarı üretmez.
