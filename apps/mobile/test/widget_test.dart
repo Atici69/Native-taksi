@@ -222,7 +222,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Taksi çağır').last);
+    final callTaxiButton = find.text('Taksi çağır').last;
+    await tester.ensureVisible(callTaxiButton);
+    await tester.pumpAndSettle();
+    await tester.tap(callTaxiButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsOneWidget);
