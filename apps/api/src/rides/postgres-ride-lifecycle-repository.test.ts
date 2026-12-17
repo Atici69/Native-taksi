@@ -67,6 +67,7 @@ test("assigned driver can mark arrival within 200 meters of pickup", async () =>
   });
   assert.equal(result.status, "driver_arrived");
   assert.ok(calls.some((sql) => sql.includes("ST_Distance(r.pickup_location")));
+  assert.ok(calls.some((sql) => sql.includes("actor_user_id = $3")));
   assert.ok(calls.some((sql) => sql.includes("UPDATE rides SET status = 'driver_arrived'")));
 });
 
@@ -88,6 +89,7 @@ test("driver can start only after arrival and registered meter device", async ()
   });
   assert.equal(result.status, "in_progress");
   assert.ok(calls.some((sql) => sql.includes("UPDATE rides SET status = 'in_progress'")));
+  assert.ok(calls.some((sql) => sql.includes("actor_user_id = $3")));
 });
 
 test("participants can cancel before trip start but not during trip", async () => {
@@ -98,6 +100,7 @@ test("participants can cancel before trip start but not during trip", async () =
   });
   assert.equal(result.status, "cancelled");
   assert.ok(calls.some((sql) => sql.includes("UPDATE rides SET status = 'cancelled'")));
+  assert.ok(calls.some((sql) => sql.includes("actor_user_id = $3")));
   const inProgress = fakePool({ status: "in_progress" });
   await assert.rejects(new PostgresRideLifecycleRepository(inProgress.pool).cancelRide({
     rideId: "ride-1", authenticatedActorId: "passenger-1",
