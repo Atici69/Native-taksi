@@ -32,9 +32,10 @@ void main() {
 enum AppMode { passenger, driver }
 
 class TagTaksiApp extends StatefulWidget {
-  const TagTaksiApp({this.authGateway, super.key});
+  const TagTaksiApp({this.authGateway, this.locationGateway, super.key});
 
   final AuthGateway? authGateway;
+  final LocationGateway? locationGateway;
 
   @override
   State<TagTaksiApp> createState() => _TagTaksiAppState();
@@ -85,6 +86,7 @@ class _TagTaksiAppState extends State<TagTaksiApp> {
               onLocaleChanged: _changeLocale,
               authenticatedBuilder: (_) => ModeHomePage(
                 gateway: widget.authGateway!,
+                locationGateway: widget.locationGateway,
                 onLocaleChanged: _changeLocale,
               ),
             ),
@@ -96,10 +98,12 @@ class ModeHomePage extends StatefulWidget {
   const ModeHomePage({
     required this.gateway,
     required this.onLocaleChanged,
+    this.locationGateway,
     super.key,
   });
 
   final AuthGateway gateway;
+  final LocationGateway? locationGateway;
   final ValueChanged<Locale> onLocaleChanged;
 
   @override
@@ -107,7 +111,7 @@ class ModeHomePage extends StatefulWidget {
 }
 
 class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver {
-  final LocationService _locationService = LocationService(GeolocatorGateway());
+  late final LocationService _locationService;
   Timer? _locationTimer;
   bool _publishingLocation = false;
   bool _changingPresence = false;
@@ -123,6 +127,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
+    _locationService = LocationService(widget.locationGateway ?? GeolocatorGateway());
     WidgetsBinding.instance.addObserver(this);
   }
 
