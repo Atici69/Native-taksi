@@ -5,6 +5,7 @@ const schema = z.object({
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
   DATABASE_URL: z.string().url().optional(),
+  OTP_HMAC_SECRET: z.string().min(32).optional(),
 });
 
 export type AppConfig = z.infer<typeof schema>;
