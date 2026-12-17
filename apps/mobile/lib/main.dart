@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'notifications/push_notification_service.dart';
 import 'package:latlong2/latlong.dart';
 import 'auth/auth_gate.dart';
 import 'data/tag_api_client.dart';
@@ -13,8 +14,9 @@ import 'admin/passenger_service_fee_admin_sheet.dart';
 import 'notifications/notification_center_sheet.dart';
 import 'history/ride_history_sheet.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await PushNotificationService.initializeFromEnvironment();
   const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
   AuthGateway? authGateway;
   if (apiBaseUrl.isNotEmpty) {
@@ -144,6 +146,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   String? _selectedVehicleId;
   String? _currentUserId;
   bool _isSystemAdmin = false;
+  PushNotificationService? _pushNotificationService;
 
   bool get _isDriver => _mode == AppMode.driver;
 
@@ -169,9 +172,33 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         });
         _loadNotifications();
         _startNotificationPolling();
+        unawaited(_startPushNotifications());
       }
     } catch (_) {
       // The authenticated ride API still enforces participant identity.
+    }
+  }
+
+  Future<void> _startPushNotifications() async {
+    final platform = PushNotificationService.platformName;
+    if (!PushNotificationService.isInitialized || platform == null) return;
+    final service = PushNotificationService(
+      onTokenRegistered: (token) => widget.gateway.registerPushToken(
+        platform: platform,
+        token: token,
+      ),
+      onTokenRevoked: widget.gateway.revokePushToken,
+      onNotificationReceived: () => _loadNotifications(),
+    );
+    try {
+      await service.start();
+      if (!mounted) {
+        await service.dispose();
+        return;
+      }
+      _pushNotificationService = service;
+    } catch (_) {
+      await service.dispose();
     }
   }
 
@@ -182,6 +209,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     _offersTimer?.cancel();
     _passengerRideTimer?.cancel();
     _notificationsTimer?.cancel();
+    final pushService = _pushNotificationService;
+    if (pushService != null) unawaited(pushService.dispose());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
