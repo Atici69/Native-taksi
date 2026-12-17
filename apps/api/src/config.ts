@@ -7,6 +7,7 @@ const schema = z.object({
   DATABASE_URL: z.string().url().optional(),
   TRANSLATION_API_URL: z.string().url().optional(),
   TRANSLATION_API_TOKEN: z.string().min(1).max(4096).optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().min(1).max(20000).optional(),
 }).superRefine((value, context) => {
   const hasUrl = Boolean(value.TRANSLATION_API_URL);
   const hasToken = Boolean(value.TRANSLATION_API_TOKEN);

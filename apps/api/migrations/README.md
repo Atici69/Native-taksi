@@ -7,3 +7,4 @@ The first migration establishes accounts, role grants, driver applications, vehi
 A ride cannot be marked completed unless the database row contains a positive TRY meter amount, a device ID, a transaction reference, a capture timestamp, and a verified device signature. This is a consistency guard, not a substitute for server-side verification against an authorized taximeter/taxi financial device provider.
 
 The schema is a foundation, not a complete production data model. Before production, add transactional state-transition services, strict row-level authorization, retention policies, encryption/key management for sensitive documents, and reviewed backup/restore procedures.
+Migration 0021 adds per-device FCM registration tokens. The API stores tokens per authenticated user and platform; users can revoke their own token. Tokens are secrets and must not be logged or exposed in administrative exports. Apply this migration before enabling push delivery.

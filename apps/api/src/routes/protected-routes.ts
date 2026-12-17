@@ -91,6 +91,11 @@ const documentFinalizeSchema = z.object({
 
 const messageSchema = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
 
+const pushTokenSchema = z.object({
+  platform: z.enum(["android", "ios"]),
+  token: z.string().trim().min(32).max(4096),
+}).strict();
+
 const meterDeviceRegistrationSchema = z.object({
   vehicleId: z.string().uuid(),
   providerCode: z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/),
@@ -584,6 +589,36 @@ export async function registerProtectedRoutes(
     } catch {
       return reply.code(409).send({ error: "tariff_publication_rejected" });
     }
+  });
+
+  app.post("/v1/me/push-token", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const parsed = pushTokenSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.notifications.registerDeviceToken({
+        userId: user.userId,
+        ...parsed.data,
+        now: new Date(),
+      });
+      return reply.code(204).send();
+    } catch {
+      return reply.code(503).send({ error: "push_token_registration_unavailable" });
+    }
+  });
+
+  app.delete("/v1/me/push-token", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const parsed = z.object({ token: z.string().trim().min(32).max(4096) }).strict().safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    const revoked = await dependencies.notifications.revokeDeviceToken({
+      userId: user.userId,
+      token: parsed.data.token,
+      now: new Date(),
+    });
+    return revoked ? reply.code(204).send() : reply.code(404).send({ error: "push_token_not_found" });
   });
 
   app.get("/v1/notifications", async (request, reply) => {
