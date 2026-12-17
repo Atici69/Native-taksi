@@ -239,18 +239,19 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                 onChanged: _changeDriverPresence,
               ),
               const SizedBox(height: 16),
+              _DriverOffersSection(
+                offers: _driverOffers,
+                loading: _loadingOffers,
+                accepting: _acceptingRide,
+                online: _driverOnline,
+                onRefresh: _loadDriverOffers,
+                onAccept: _acceptRide,
+              ),
+              const SizedBox(height: 16),
             ],
             const _MapPlaceholder(),
             const SizedBox(height: 16),
-            if (_isDriver)
-              _ActionCard(
-                icon: Icons.local_taxi_outlined,
-                title: l10n.incomingTrips,
-                subtitle: l10n.incomingTripsSubtitle,
-                action: l10n.viewRequests,
-                onTap: () => _showMessage(l10n.dispatchPending),
-              )
-            else
+            if (!_isDriver)
               _ActionCard(
                 icon: Icons.local_taxi,
                 title: l10n.callTaxi,
