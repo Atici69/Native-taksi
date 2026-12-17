@@ -140,5 +140,9 @@
   "newRideRequestNotification": "طلب سيارة أجرة جديد",
   "rideHistoryLoadFailed": "تعذر تحميل سجل الرحلات.",
   "noRideHistory": "ليس لديك رحلات بعد.",
-  "pickupLocation": "موقع الانطلاق"
+  "pickupLocation": "موقع الانطلاق",
+  "driverLocationBackgroundDisclosure": "عند الاتصال، يُرسل موقعك إلى الخادم لمطابقة الركاب. تستمر تحديثات الموقع عندما يكون التطبيق في الخلفية، ويظهر إشعار دائم لخدمة الموقع على Android. اختر «السماح طوال الوقت» لإذن الموقع. يمكنك قطع الاتصال متى شئت.",
+  "backgroundLocationPermissionTitle": "يلزم إذن الموقع في الخلفية",
+  "backgroundLocationPermissionBody": "للبقاء متصلاً كسائق، غيّر إذن الموقع في إعدادات النظام إلى «السماح طوال الوقت». لا يمكنك الاتصال دون هذا الإذن.",
+  "openSettings": "فتح الإعدادات"
 }

@@ -118,7 +118,7 @@ class ModeHomePage extends StatefulWidget {
 
 class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver {
   late final LocationService _locationService;
-  Timer? _locationTimer;
+  StreamSubscription<DevicePosition>? _locationSubscription;
   Timer? _offersTimer;
   bool _publishingLocation = false;
   bool _loadingOffers = false;
@@ -177,7 +177,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
 
   @override
   void dispose() {
-    _locationTimer?.cancel();
+    final locationSubscription = _locationSubscription;
+    if (locationSubscription != null) unawaited(locationSubscription.cancel());
     _offersTimer?.cancel();
     _passengerRideTimer?.cancel();
     _notificationsTimer?.cancel();
@@ -190,10 +191,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     if (state == AppLifecycleState.paused) {
       _notificationsTimer?.cancel();
       _notificationsTimer = null;
-      if (_driverOnline) _goOfflineForBackground();
     } else if (state == AppLifecycleState.resumed && _currentUserId != null) {
       _loadNotifications();
       _startNotificationPolling();
+      if (_driverOnline) _loadDriverOffers(showError: false);
     }
   }
 
@@ -421,7 +422,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text(l10n.driverLocationConsentTitle),
-            content: Text(l10n.locationDisclosure),
+            content: Text(l10n.driverLocationBackgroundDisclosure),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -436,7 +437,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         );
         if (accepted != true || !mounted) return;
 
-        final position = await _locationService.getCurrentPosition();
+        final position = await _locationService.getCurrentPosition(requireBackground: true);
+        final locationStream = await _locationService.startPositionStream(background: true);
         await widget.gateway.setLocationConsent(true);
         await widget.gateway.publishDriverLocation(
           latitude: position.latitude,
@@ -452,10 +454,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           _driverOnline = true;
           _driverCurrentPosition = position;
         });
-        _locationTimer?.cancel();
-        _locationTimer = Timer.periodic(
-          const Duration(seconds: 10),
-          (_) => _publishDriverLocation(),
+        await _locationSubscription?.cancel();
+        _locationSubscription = locationStream.listen(
+          _publishDriverPosition,
+          onError: (_) => _goOfflineForLocationFailure(),
         );
         _loadDriverOffers();
         _offersTimer?.cancel();
@@ -465,8 +467,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         );
         _showMessage(l10n.driverOnline);
       } else {
-        _locationTimer?.cancel();
-        _locationTimer = null;
+        await _locationSubscription?.cancel();
+        _locationSubscription = null;
         _offersTimer?.cancel();
         _offersTimer = null;
         await widget.gateway.setDriverPresence(online: false);
@@ -478,8 +480,12 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         _showMessage(l10n.driverOffline);
       }
     } on LocationServiceException catch (error) {
-      if (mounted) {
-        _showMessage(error.message.contains('disabled')
+      if ((error.code == 'background_location_permission_required' ||
+              error.code == 'location_permission_denied_forever') &&
+          mounted) {
+        await _showBackgroundLocationSettingsDialog();
+      } else if (mounted) {
+        _showMessage(error.code == 'location_service_disabled'
             ? l10n.locationServiceDisabled
             : l10n.locationPermissionDenied);
       }
@@ -566,11 +572,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _publishDriverLocation() async {
+  Future<void> _publishDriverPosition(DevicePosition position) async {
     if (!_driverOnline || _publishingLocation) return;
     _publishingLocation = true;
     try {
-      final position = await _locationService.getCurrentPosition();
       await widget.gateway.publishDriverLocation(
         latitude: position.latitude,
         longitude: position.longitude,
@@ -584,9 +589,31 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     }
   }
 
+  Future<void> _showBackgroundLocationSettingsDialog() async {
+    final l10n = AppLocalizations.of(context)!;
+    final openSettings = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.backgroundLocationPermissionTitle),
+        content: Text(l10n.backgroundLocationPermissionBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.openSettings),
+          ),
+        ],
+      ),
+    );
+    if (openSettings == true) await _locationService.openAppSettings();
+  }
+
   Future<void> _goOfflineForLocationFailure() async {
-    _locationTimer?.cancel();
-    _locationTimer = null;
+    await _locationSubscription?.cancel();
+    _locationSubscription = null;
     _offersTimer?.cancel();
     _offersTimer = null;
     try {
@@ -604,24 +631,6 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _goOfflineForBackground() async {
-    _locationTimer?.cancel();
-    _locationTimer = null;
-    _offersTimer?.cancel();
-    _offersTimer = null;
-    try {
-      await widget.gateway.setDriverPresence(online: false);
-    } catch (_) {
-      // The server-side location lease expires independently if offline cannot be sent.
-    }
-    if (mounted) {
-      setState(() {
-        _driverOnline = false;
-        _driverOffers = [];
-      });
-      _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
-    }
-  }
 
   int get _unreadNotificationCount =>
       _notifications.where((item) => item['readAt'] == null).length;
