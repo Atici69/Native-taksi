@@ -1,21 +1,23 @@
-# Yolculuk yaşam döngüsü ve taksimetre kanıtı
+# Yolculuk yaşam döngüsü
 
-## Durum akışı
-requested → accepted → driver_arrived → in_progress → completed
+## Akış
+1. Yolcu çağrı oluşturur (`requested`).
+2. Yakın sürücülere teklif gider; ilk geçerli kabul (`accepted`) kazanır.
+3. Sürücü pickup noktasına yaklaşır. `POST /v1/rides/{id}/arrived` yalnızca atanmış sürücünün taze GPS konumu pickup noktasına 200 metre veya daha yakınsa `driver_arrived` yapar.
+4. `POST /v1/rides/{id}/start` yalnızca `driver_arrived` durumunda ve araç için aktif/onaylı meter device kaydı varsa `in_progress` yapar. Fiziksel taksimetre/Taxi Financial Device sürücü tarafından mevzuata uygun şekilde başlatılmalıdır; uygulama taksimetreyi taklit etmez.
+5. Yolculuk tamamlanması yalnızca meter provider imzalı kanıtı doğrulandığında yapılır; manuel fare girişi yoktur.
+6. Yolcu veya atanmış sürücü, yolculuk başlamadan önce iptal edebilir. İptal nedeni audit/event kaydına eklenir.
 
-İzin verilen bekleme aşamalarında iptal mümkündür. Tamamlanmış ve iptal edilmiş yolculuklar terminal durumdur. Normal durum geçiş fonksiyonu completed durumuna geçişi reddeder.
+## API
+- `GET /v1/rides` — authenticated kullanıcının yolculuk geçmişi.
+- `GET /v1/rides/{rideId}` — yalnızca yolculuk katılımcıları.
+- `POST /v1/rides/{rideId}/arrived` — sürücü, `Idempotency-Key` zorunlu.
+- `POST /v1/rides/{rideId}/start` — sürücü, `Idempotency-Key` zorunlu.
+- `POST /v1/rides/{rideId}/cancel` — katılımcı, gerekçe ve `Idempotency-Key` zorunlu.
+- `POST /v1/rides/{rideId}/meter-completion` — yalnızca provider verifier bağlıysa.
 
-## Nihai ücret güvenlik kapısı
-- Yolculuk tamamlanırken taksimetre cihaz kimliği, işlem referansı, TRY kuruş tutarı, zaman damgası ve imzalı payload alınır.
-- API, yetkili üretici/sağlayıcı adaptörüne doğrulatmadan yolculuğu tamamlanmış saymamalıdır.
-- Mobil istemciden gelen `verified=true` benzeri bir bayrak güven kanıtı değildir.
-- Bu PR yalnızca doğrulayıcı adaptör sözleşmesini ve domain kapısını tanımlar. Gerçek üretici SDK/API bağlantısı henüz yoktur.
-
-## Veri tutarlılığı
-- Her durum değişikliği ride_events tablosuna append-only olay olarak yazılmalıdır.
-- `idempotency_key` aynı komutun yinelenmesini engeller.
-- `rides.version` optimistic concurrency için kullanılacaktır; aynı çağrıya eşzamanlı kabul girişimleri DB transaction/conditional update ile tekilleştirilmelidir.
-- Olay kaydı ve yolculuk satırı güncellemesi tek transaction içinde yapılmalıdır.
-
-## Bu PR'ın sınırı
-Domain durum makinesi, doğrulanmış taksimetre kanıtı sözleşmesi, olay geçmişi şeması ve testler dahildir. HTTP endpoint'leri, dispatch reservation, DB transaction repository ve gerçek cihaz sağlayıcısı entegrasyonu henüz dahil değildir.
+## Kısıtlar
+- Her durum geçişi transaction içinde kilitlenir, `ride_events` ve audit event ekler.
+- İdempotency anahtarları tekrar isteklerin ikinci kez uygulanmasını engeller.
+- Aktif yolculuk sırasında iptal veya çevrim dışı olma bu akışta kabul edilmez.
+- İptal ücreti/ceza kuralı uygulanmamıştır; ticari ve hukuki politika netleşmeden ücret tahsil edilmez.

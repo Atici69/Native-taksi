@@ -41,6 +41,29 @@ jobs:
             flutter create --platforms=android,ios --org com.tagtaksi --project-name tag_taksi --no-pub .
           fi
 
+      - name: Ensure Android plugin repositories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings_path = Path("android/settings.gradle.kts")
+          settings = settings_path.read_text()
+          plugin_start = settings.find("pluginManagement {")
+          if plugin_start < 0:
+              raise SystemExit("Flutter Android settings.gradle.kts has no pluginManagement block")
+          repositories_start = settings.find("repositories {", plugin_start)
+          if repositories_start < 0:
+              raise SystemExit("Flutter Android settings.gradle.kts has no plugin repositories block")
+          repositories_end = settings.find("}", repositories_start)
+          if repositories_end < 0:
+              raise SystemExit("Flutter Android plugin repositories block is malformed")
+          repositories = settings[repositories_start:repositories_end]
+          if "mavenCentral()" not in repositories:
+              insert_at = repositories_start + len("repositories {")
+              settings = settings[:insert_at] + "\n        mavenCentral()" + settings[insert_at:]
+              settings_path.write_text(settings)
+          PY
+
       - name: Configure native location permission declarations
         run: |
           python3 - <<'PY'

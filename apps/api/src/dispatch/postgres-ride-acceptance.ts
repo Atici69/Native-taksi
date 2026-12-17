@@ -28,6 +28,46 @@ export class PostgresRideDispatchRepository {
     return createdOffers;
   }
 
+  async listActiveOffers(driverId: string, now: Date, limit = 30): Promise<Array<{
+    rideId: string;
+    expiresAt: Date;
+    distanceMeters: number;
+    pickup: { latitude: number; longitude: number };
+    destination: { latitude: number; longitude: number } | null;
+    requestedAt: Date;
+    estimatedFareMinor: number | null;
+  }>> {
+    if (!driverId.trim() || !Number.isFinite(now.getTime()) ||
+      !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new TypeError("Driver offer query is invalid.");
+    }
+    const result = await this.pool.query<{
+      ride_id: string;
+      expires_at: Date;
+      distance_meters: string;
+      pickup_latitude: string;
+      pickup_longitude: string;
+      destination_latitude: string | null;
+      destination_longitude: string | null;
+      requested_at: Date;
+      estimated_fare_minor: string | null;
+    }>(
+      "SELECT r.id::text AS ride_id, o.expires_at, ST_Distance(loc.location, r.pickup_location)::text AS distance_meters, ST_Y(r.pickup_location::geometry)::text AS pickup_latitude, ST_X(r.pickup_location::geometry)::text AS pickup_longitude, ST_Y(r.destination_location::geometry)::text AS destination_latitude, ST_X(r.destination_location::geometry)::text AS destination_longitude, r.requested_at, r.estimated_fare_minor::text FROM ride_dispatch_offers o JOIN rides r ON r.id = o.ride_id JOIN driver_live_locations loc ON loc.driver_user_id = o.driver_user_id AND loc.expires_at > $2 WHERE o.driver_user_id = $1 AND o.status = 'offered' AND o.expires_at > $2 AND r.status = 'requested' ORDER BY o.offered_at DESC LIMIT $3",
+      [driverId, now, limit],
+    );
+    return result.rows.map((row) => ({
+      rideId: row.ride_id,
+      expiresAt: row.expires_at,
+      distanceMeters: Math.round(Number(row.distance_meters)),
+      pickup: { latitude: Number(row.pickup_latitude), longitude: Number(row.pickup_longitude) },
+      destination: row.destination_latitude === null || row.destination_longitude === null
+        ? null
+        : { latitude: Number(row.destination_latitude), longitude: Number(row.destination_longitude) },
+      requestedAt: row.requested_at,
+      estimatedFareMinor: row.estimated_fare_minor === null ? null : Number(row.estimated_fare_minor),
+    }));
+  }
+
   async createOffersForRide(rideId: string, now: Date, maxDrivers = 20): Promise<number> {
     if (!rideId.trim() || !Number.isFinite(now.getTime()) ||
       !Number.isInteger(maxDrivers) || maxDrivers < 1 || maxDrivers > 50) {
