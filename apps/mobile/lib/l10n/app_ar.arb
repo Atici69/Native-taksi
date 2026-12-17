@@ -93,5 +93,11 @@
   "rideCancelledStatus": "تم إلغاء الرحلة.",
   "rideStatusFromServer": "يتم جلب الحالة من الخادم.",
   "cancelRideRequest": "إلغاء الطلب",
-  "activeRideExists": "لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة أخرى."
+  "activeRideExists": "لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة أخرى.",
+  "chooseDestination": "اختر الوجهة",
+  "mapProviderNotConfigured": "لم يتم إعداد مزود الخرائط. يجب ضبط MAP_TILE_URL_TEMPLATE وMAP_ATTRIBUTION عند إنشاء التطبيق.",
+  "tapMapToChooseDestination": "اضغط على الخريطة لاختيار الوجهة، أو تابع دون تحديد وجهة.",
+  "destination": "الوجهة",
+  "continueWithoutDestination": "المتابعة دون وجهة",
+  "confirmDestination": "تأكيد الوجهة"
 }
