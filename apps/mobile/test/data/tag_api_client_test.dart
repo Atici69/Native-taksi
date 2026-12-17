@@ -202,6 +202,38 @@ void main() {
     client.close();
   });
 
+  test('concurrent expired requests share a single refresh operation', () async {
+    final store = FakeTokenStore();
+    var refreshCalls = 0;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/auth/refresh')) {
+          refreshCalls++;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          return http.Response(jsonEncode({
+            'tokens': {
+              'accessToken': 'rotated-access',
+              'refreshToken': 'rotated-refresh',
+              'tokenType': 'Bearer',
+            },
+          }), 200);
+        }
+        if (request.headers['authorization'] == 'Bearer access-token') {
+          return http.Response(jsonEncode({'error': 'unauthorized'}), 401);
+        }
+        return http.Response(jsonEncode({'id': 'user-1'}), 200);
+      }),
+    );
+
+    await Future.wait([client.currentUser(), client.currentUser()]);
+
+    expect(refreshCalls, 1);
+    expect(store.access, 'rotated-access');
+    client.close();
+  });
+
   test('invalid refresh token clears the stored session', () async {
     final store = FakeTokenStore();
     final client = TagApiClient(
