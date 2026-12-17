@@ -6,9 +6,10 @@ import 'package:tag_taksi/location/location_service.dart';
 import 'package:tag_taksi/main.dart';
 
 class FakeAuthGateway implements AuthGateway {
-  FakeAuthGateway({this.authenticated = true});
+  FakeAuthGateway({this.authenticated = true, this.rideStatus = 'requested'});
 
   final bool authenticated;
+  final String rideStatus;
   String? receivedCode;
   String? receivedChallenge;
   bool? lastOnline;
@@ -102,7 +103,7 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   Future<Map<String, dynamic>> getRide(String rideId) async => {
-    'ride': {'rideId': rideId, 'status': 'requested'},
+    'ride': {'rideId': rideId, 'status': rideStatus},
   };
 
   final List<Map<String, dynamic>> testMessages = [];
@@ -280,6 +281,44 @@ void main() {
     expect(gateway.cancelledRideId, 'test-ride');
     expect(gateway.cancellationReason, 'passenger_cancelled');
     expect(find.text('Yolculuk iptal edildi.'), findsOneWidget);
+  });
+
+  testWidgets('passenger can send a message during an accepted ride', (tester) async {
+    final gateway = FakeAuthGateway(rideStatus: 'accepted');
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    final callTaxiButton = find.text('Taksi çağır').last;
+    await tester.ensureVisible(callTaxiButton);
+    await tester.pumpAndSettle();
+    await tester.tap(callTaxiButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Varış noktası olmadan devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final chatButton = find.text('Yolculuk mesajları');
+    await tester.ensureVisible(chatButton);
+    await tester.pump();
+    await tester.tap(chatButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Henüz mesaj yok. İlk mesajı gönderebilirsin.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Merhaba, geliyorum.');
+    await tester.tap(find.byTooltip('Mesaj gönder'));
+    await tester.pumpAndSettle();
+
+    expect(gateway.testMessages, hasLength(1));
+    expect(gateway.testMessages.single['originalBody'], 'Merhaba, geliyorum.');
+    expect(find.text('Merhaba, geliyorum.'), findsOneWidget);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
