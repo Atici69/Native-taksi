@@ -68,10 +68,7 @@ class DestinationSelection {
 
 const _tileUrlTemplate = String.fromEnvironment('MAP_TILE_URL_TEMPLATE');
 const _mapUserAgentPackage = String.fromEnvironment('MAP_USER_AGENT_PACKAGE');
-const _mapAttribution = String.fromEnvironment(
-  'MAP_ATTRIBUTION',
-  defaultValue: 'Map data © OpenStreetMap contributors',
-);
+const _mapAttribution = String.fromEnvironment('MAP_ATTRIBUTION');
 
 Future<DestinationSelection?> showDestinationPicker({
   required BuildContext context,
@@ -98,7 +95,9 @@ class DestinationPickerDialog extends StatefulWidget {
 class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
   LatLng? _destination;
 
-  bool get _hasConfiguredTiles => _tileUrlTemplate.trim().isNotEmpty && _mapUserAgentPackage.trim().isNotEmpty;
+  bool get _hasConfiguredTiles => _tileUrlTemplate.trim().startsWith('https://') &&
+      _mapUserAgentPackage.trim().isNotEmpty &&
+      _mapAttribution.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
