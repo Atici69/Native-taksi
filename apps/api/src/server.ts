@@ -27,22 +27,23 @@ const protectedRoutes = pool && authRepository
     }
   : undefined;
 
-let dispatchCycleRunning = false;
-const dispatchTimer = protectedRoutes
-  ? setInterval(() => {
-      if (dispatchCycleRunning) return;
-      dispatchCycleRunning = true;
-      void protectedRoutes.rideDispatch.dispatchPendingRides(new Date())
-        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi dispatch cycle failed"))
-        .finally(() => { dispatchCycleRunning = false; });
-    }, 5_000)
-  : undefined;
-
 const app = await buildApp({
   config,
   ...(pool ? { pool } : {}),
   ...(protectedRoutes ? { protectedRoutes } : {}),
 });
+
+const dispatchRepository = protectedRoutes?.rideDispatch;
+let dispatchCycleRunning = false;
+const dispatchTimer = dispatchRepository
+  ? setInterval(() => {
+      if (dispatchCycleRunning) return;
+      dispatchCycleRunning = true;
+      void dispatchRepository.dispatchPendingRides(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi dispatch cycle failed"))
+        .finally(() => { dispatchCycleRunning = false; });
+    }, 5_000)
+  : undefined;
 
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
