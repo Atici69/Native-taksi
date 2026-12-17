@@ -4,7 +4,7 @@ export interface AcceptedRide {
   rideId: string;
   driverId: string;
   vehicleId: string;
-  status: "accepted";
+  status: "accepted" | "driver_arrived" | "in_progress" | "completed";
   acceptedAt: Date;
   replayed: boolean;
 }
@@ -47,8 +47,8 @@ export class PostgresRideDispatchRepository {
           existingEvent.rows[0].next_status !== "accepted") {
           throw new Error("Idempotency key was already used for a different ride action.");
         }
-        const accepted = await client.query<{ vehicle_id: string; accepted_at: Date }>(
-          "SELECT vehicle_id::text, accepted_at FROM rides WHERE id = $1 AND driver_user_id = $2 AND status IN ('accepted', 'driver_arrived', 'in_progress', 'completed')",
+        const accepted = await client.query<{ vehicle_id: string; accepted_at: Date; status: AcceptedRide["status"] }>(
+          "SELECT vehicle_id::text, accepted_at, status::text AS status FROM rides WHERE id = $1 AND driver_user_id = $2 AND status IN ('accepted', 'driver_arrived', 'in_progress', 'completed')",
           [input.rideId, input.authenticatedDriverId],
         );
         const row = accepted.rows[0];
@@ -58,7 +58,7 @@ export class PostgresRideDispatchRepository {
           rideId: input.rideId,
           driverId: input.authenticatedDriverId,
           vehicleId: row.vehicle_id,
-          status: "accepted",
+          status: row.status,
           acceptedAt: row.accepted_at,
           replayed: true,
         };
