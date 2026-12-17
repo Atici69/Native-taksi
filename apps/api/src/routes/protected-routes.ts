@@ -8,6 +8,7 @@ import { PostgresRideRequestRepository } from "../rides/postgres-ride-request-re
 import { PostgresDriverReviewRepository } from "../admin/postgres-driver-review-repository.js";
 import { topUpDriverWallet, type WalletTopUpRepository } from "../wallet/top-up.js";
 import { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
+import { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -17,6 +18,7 @@ export interface ProtectedRouteDependencies {
   driverReviews: PostgresDriverReviewRepository;
   walletTopUps: WalletTopUpRepository;
   walletProvisioning: PostgresWalletAccountProvisioningRepository;
+  notifications: PostgresNotificationRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -115,6 +117,24 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.get("/v1/notifications", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "invalid_request" });
+    const notifications = await dependencies.notifications.getInbox(user.userId, query.data.limit);
+    return { notifications };
+  });
+
+  app.post("/v1/notifications/:notificationId/read", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const params = z.object({ notificationId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    const marked = await dependencies.notifications.markRead(user.userId, params.data.notificationId, new Date());
+    return marked ? reply.code(204).send() : reply.code(404).send({ error: "notification_not_found" });
+  });
 
   app.post("/v1/rides", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
