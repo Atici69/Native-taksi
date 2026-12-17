@@ -56,5 +56,11 @@
   "authVerifyFailed": "Kod doğrulanamadı. Kodu kontrol edip tekrar dene.",
   "apiConfigurationRequired": "Uygulama sunucusu adresi ayarlanmamış. Uygulamayı API_BASE_URL değeriyle yapılandırıp yeniden oluşturun.",
   "rideRequestCreated": "Taksi çağrın oluşturuldu.",
-  "rideRequestFailed": "Taksi çağrısı oluşturulamadı. Konumunu ve internet bağlantını kontrol edip tekrar dene."
+  "rideRequestFailed": "Taksi çağrısı oluşturulamadı. Konumunu ve internet bağlantını kontrol edip tekrar dene.",
+  "vehicleSelection": "Aktif aracını seç",
+  "vehicleApprovalRequired": "Çevrim içi olmak için onaylı ve aktif bir ticari araç gerekir.",
+  "driverVehiclesFailed": "Araç bilgileri alınamadı.",
+  "driverAvailabilityFailed": "Çevrim içi durumu değiştirilemedi. Araç onayını ve TAG cüzdan bakiyeni kontrol et.",
+  "driverOnline": "Çevrim içi oldun.",
+  "driverOffline": "Çevrim dışı oldun."
 }
