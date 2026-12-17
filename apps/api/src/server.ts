@@ -12,6 +12,7 @@ import { PostgresNotificationRepository } from "./notifications/postgres-notific
 import { PostgresTariffRepository } from "./tariff/postgres-tariff-repository.js";
 import { PostgresRideMessagingRepository } from "./messaging/postgres-ride-messaging-repository.js";
 import { HttpTranslationProvider } from "./messaging/http-translation-provider.js";
+import { FcmPushProvider } from "./notifications/fcm-push-provider.js";
 import { PostgresDriverOnboardingRepository } from "./identity/driver-onboarding.js";
 import { PostgresDealerWalletRepository } from "./wallet/postgres-dealer-wallet-repository.js";
 import { PostgresRideLifecycleRepository } from "./rides/postgres-ride-lifecycle-repository.js";
@@ -27,6 +28,9 @@ const translationProvider = config.TRANSLATION_API_URL && config.TRANSLATION_API
       endpoint: config.TRANSLATION_API_URL,
       apiToken: config.TRANSLATION_API_TOKEN,
     })
+  : undefined;
+const pushProvider = config.FCM_SERVICE_ACCOUNT_JSON
+  ? new FcmPushProvider(config.FCM_SERVICE_ACCOUNT_JSON)
   : undefined;
 const protectedRoutes = pool && authRepository
   ? {
@@ -61,7 +65,12 @@ const notificationTimer = notificationRepository
   ? setInterval(() => {
       if (notificationCycleRunning) return;
       notificationCycleRunning = true;
-      void notificationRepository.deliverInAppNotifications(new Date())
+      const now = new Date();
+      const deliveries: Promise<unknown>[] = [
+        notificationRepository.deliverInAppNotifications(now),
+      ];
+      if (pushProvider) deliveries.push(notificationRepository.deliverPushNotifications(now, pushProvider));
+      void Promise.all(deliveries)
         .catch((error: unknown) => app.log.error({ error }, "TAG Taksi notification cycle failed"))
         .finally(() => { notificationCycleRunning = false; });
     }, 2_000)
