@@ -62,5 +62,8 @@
   "driverVehiclesFailed": "Vehicle information could not be loaded.",
   "driverAvailabilityFailed": "Availability could not be changed. Check vehicle approval and TAG Wallet balance.",
   "driverOnline": "You are now online.",
-  "driverOffline": "You are now offline."
+  "driverOffline": "You are now offline.",
+  "driverLocationConsentTitle": "Driver location sharing",
+  "driverLocationLost": "Location could not be updated. You were switched offline for safety.",
+  "driverBackgroundOffline": "You were switched offline because the app moved to the background."
 }
