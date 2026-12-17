@@ -90,3 +90,5 @@ flutter run
 - Harita, FlutterMap/latlong2 ile yerel Flutter bileşeni olarak çizilir; WebView kullanılmaz.
 - Harita döşemeleri kendiliğinden üçüncü taraf sunucudan çekilmez. Derleme sırasında lisans ve kullanım şartları TAG Taksi tarafından onaylanmış bir sağlayıcı için `MAP_TILE_URL_TEMPLATE`, gerçek Android/iOS uygulama kimliği olan `MAP_USER_AGENT_PACKAGE` ve `MAP_ATTRIBUTION` verilmelidir.
 - Bu değerler yoksa kullanıcıya harita yapılandırmasının eksik olduğu açıkça gösterilir; sahte harita veya sahte adres üretilmez. Bu sürüm koordinat seçimini destekler; adres arama/ters geocoding ve rota çizimi henüz dahil değildir.
+
+- Sürücü çevrim içiyken son başarılı ön plan GPS koordinatı harita önizlemesinde gösterilir; konum güncellemesi geldikçe işaretçi yenilenir. Sürücü çevrim dışı olduğunda bu işaretçi temizlenir. Bu özellik arka plan konum takibi değildir.
