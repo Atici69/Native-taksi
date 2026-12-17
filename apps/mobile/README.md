@@ -34,3 +34,12 @@ flutter run
 - İsteklerde bearer token, idempotency key ve JSON hata kodu yönetimi bulunur.
 - OTP, refresh ve provider-dependent endpoint'ler backend SMS/translation/storage adapter'ları bağlanana kadar canlı işlev olarak kabul edilmemelidir.
 - Bu PR API istemci katmanını ve secure storage'ı ekler; mevcut ekranlar henüz bu client'a bağlanmış değildir. Gerçek kullanıcı akışı ve ekran entegrasyonu ayrı PR'dır.
+
+
+## Oturum açma
+
+- Uygulama, `--dart-define=API_BASE_URL=https://api.your-domain.tld` ile verilen TAG Taksi API adresi olmadan ana ekrana geçmez.
+- Telefonla OTP doğrulaması zorunludur; erişim ve yenileme anahtarları güvenli cihaz depolamasında saklanır.
+- Uygulama açılırken mevcut oturum sunucuda doğrulanır; erişim anahtarı süresi dolmuşsa yenileme akışı denenir.
+- Gerçek SMS girişi için backend'de OTP/SMS ağ geçidi ayarları da yapılandırılmış olmalıdır. Sunucu veya SMS sağlayıcısı hazır değilse giriş başarılıymış gibi gösterilmez.
+- Giriş ekranı Türkçe, İngilizce ve Arapça dil seçeneklerini destekler.

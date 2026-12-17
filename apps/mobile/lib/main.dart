@@ -1,17 +1,38 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'auth/auth_gate.dart';
+import 'data/tag_api_client.dart';
 import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const TagTaksiApp());
+  const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  AuthGateway? authGateway;
+  if (apiBaseUrl.isNotEmpty) {
+    try {
+      final tokenStore = FlutterSecureSessionTokenStore();
+      final client = TagApiClient(
+        baseUrl: apiBaseUrl,
+        tokenStore: tokenStore,
+      );
+      authGateway = TagApiAuthGateway(
+        client: client,
+        tokenStore: tokenStore,
+      );
+    } catch (_) {
+      authGateway = null;
+    }
+  }
+  runApp(TagTaksiApp(authGateway: authGateway));
 }
 
 enum AppMode { passenger, driver }
 
 class TagTaksiApp extends StatefulWidget {
-  const TagTaksiApp({super.key});
+  const TagTaksiApp({this.authGateway, super.key});
+
+  final AuthGateway? authGateway;
 
   @override
   State<TagTaksiApp> createState() => _TagTaksiAppState();
@@ -55,7 +76,13 @@ class _TagTaksiAppState extends State<TagTaksiApp> {
           ),
         ),
       ),
-      home: ModeHomePage(onLocaleChanged: _changeLocale),
+      home: widget.authGateway == null
+          ? ApiConfigurationScreen(onLocaleChanged: _changeLocale)
+          : AuthGate(
+              gateway: widget.authGateway!,
+              onLocaleChanged: _changeLocale,
+              authenticatedBuilder: (_) => ModeHomePage(onLocaleChanged: _changeLocale),
+            ),
     );
   }
 }

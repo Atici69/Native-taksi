@@ -42,5 +42,17 @@
   "currentLocation": "Mevcut konum",
   "locationDisclosure": "Yakındaki taksileri bulmak ve yolculuk sırasında konumunu paylaşmak için konum izni gerekir. Konumun yalnızca ilgili özellikler açıkken kullanılır.",
   "cancel": "Vazgeç",
-  "continueAction": "Devam et"
+  "continueAction": "Devam et",
+  "signInTitle": "Telefon numaranla giriş yap",
+  "signInSubtitle": "Telefon numarana tek kullanımlık doğrulama kodu göndereceğiz.",
+  "phoneNumber": "Telefon numarası (uluslararası format)",
+  "sendOtp": "Doğrulama kodu gönder",
+  "verificationCode": "6 haneli doğrulama kodu",
+  "verifyAndContinue": "Doğrula ve devam et",
+  "otpSent": "Kod gönderildiyse, aşağıya gir.",
+  "changePhone": "Telefon numarasını değiştir",
+  "authUnavailable": "Oturum doğrulanamadı. İnternet bağlantını kontrol edip tekrar dene.",
+  "authRequestFailed": "Doğrulama kodu gönderilemedi. Sunucu ve SMS ayarlarını kontrol et.",
+  "authVerifyFailed": "Kod doğrulanamadı. Kodu kontrol edip tekrar dene.",
+  "apiConfigurationRequired": "Uygulama sunucusu adresi ayarlanmamış. Uygulamayı API_BASE_URL değeriyle yapılandırıp yeniden oluşturun."
 }

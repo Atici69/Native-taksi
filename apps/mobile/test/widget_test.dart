@@ -1,11 +1,44 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tag_taksi/auth/auth_gate.dart';
 import 'package:tag_taksi/main.dart';
+
+class FakeAuthGateway implements AuthGateway {
+  FakeAuthGateway({this.authenticated = true});
+
+  final bool authenticated;
+  String? receivedCode;
+  String? receivedChallenge;
+
+  @override
+  Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
+  @override
+  Future<String?> readRefreshToken() async => null;
+  @override
+  Future<void> refreshSession() async {}
+  @override
+  Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user'};
+  @override
+  Future<String> requestOtp(String phoneE164, {required String language}) async =>
+      '00000000-0000-4000-8000-000000000001';
+  @override
+  Future<void> verifyOtp({
+    required String challengeId,
+    required String phoneE164,
+    required String code,
+  }) async {
+    receivedChallenge = challengeId;
+    receivedCode = code;
+  }
+  @override
+  Future<void> clearSession() async {}
+}
 
 void main() {
   testWidgets('starts in Turkish passenger mode and switches to driver mode', (tester) async {
-    await tester.pumpWidget(const TagTaksiApp());
+    await tester.pumpWidget(TagTaksiApp(authGateway: FakeAuthGateway()));
+    await tester.pumpAndSettle();
 
     expect(find.text('Yolcu modu'), findsOneWidget);
     expect(find.text('Taksi çağır'), findsNWidgets(2));
@@ -18,7 +51,8 @@ void main() {
   });
 
   testWidgets('switches application language to English', (tester) async {
-    await tester.pumpWidget(const TagTaksiApp());
+    await tester.pumpWidget(TagTaksiApp(authGateway: FakeAuthGateway()));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Dil'));
     await tester.pumpAndSettle();
@@ -29,8 +63,29 @@ void main() {
     expect(find.text('Request a taxi'), findsNWidgets(2));
   });
 
+  testWidgets('requires phone verification before opening the app', (tester) async {
+    final gateway = FakeAuthGateway(authenticated: false);
+    await tester.pumpWidget(TagTaksiApp(authGateway: gateway));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Telefon numaranla giriş yap'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '+12025550123');
+    await tester.tap(find.text('Doğrulama kodu gönder'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('6 haneli doğrulama kodu'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '654321');
+    await tester.tap(find.text('Doğrula ve devam et'));
+    await tester.pumpAndSettle();
+
+    expect(gateway.receivedChallenge, '00000000-0000-4000-8000-000000000001');
+    expect(gateway.receivedCode, '654321');
+    expect(find.text('Yolcu modu'), findsOneWidget);
+  });
+
   testWidgets('Arabic locale uses right-to-left layout direction', (tester) async {
-    await tester.pumpWidget(const TagTaksiApp());
+    await tester.pumpWidget(TagTaksiApp(authGateway: FakeAuthGateway()));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Dil'));
     await tester.pumpAndSettle();
