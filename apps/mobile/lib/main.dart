@@ -128,6 +128,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
+  DevicePosition? _driverCurrentPosition;
   bool _requestingTaxi = false;
   bool _loadingVehicles = false;
   List<Map<String, dynamic>> _driverVehicles = [];
@@ -265,7 +266,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
               ],
               const SizedBox(height: 16),
             ],
-            const _MapPlaceholder(),
+            _MapPlaceholder(
+              driverPosition: _isDriver ? _driverCurrentPosition : null,
+            ),
             const SizedBox(height: 16),
             if (!_isDriver)
               _ActionCard(
@@ -384,7 +387,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           vehicleId: _selectedVehicleId,
         );
         if (!mounted) return;
-        setState(() => _driverOnline = true);
+        setState(() {
+          _driverOnline = true;
+          _driverCurrentPosition = position;
+        });
         _locationTimer?.cancel();
         _locationTimer = Timer.periodic(
           const Duration(seconds: 10),
@@ -509,6 +515,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         longitude: position.longitude,
         accuracyMeters: position.accuracyMeters,
       );
+      if (mounted) setState(() => _driverCurrentPosition = position);
     } catch (_) {
       await _goOfflineForLocationFailure();
     } finally {
@@ -529,6 +536,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     if (mounted) {
       setState(() {
         _driverOnline = false;
+        _driverCurrentPosition = null;
         _driverOffers = [];
       });
       _showMessage(AppLocalizations.of(context)!.driverLocationLost);
@@ -978,7 +986,9 @@ class _PassengerRideStatusCard extends StatelessWidget {
 }
 
 class _MapPlaceholder extends StatefulWidget {
-  const _MapPlaceholder();
+  const _MapPlaceholder({this.driverPosition});
+
+  final DevicePosition? driverPosition;
 
   @override
   State<_MapPlaceholder> createState() => _MapPlaceholderState();
@@ -989,6 +999,14 @@ class _MapPlaceholderState extends State<_MapPlaceholder> {
   DevicePosition? _position;
   bool _loading = false;
   String? _error;
+
+  @override
+  void didUpdateWidget(covariant _MapPlaceholder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.driverPosition != widget.driverPosition) {
+      _position = widget.driverPosition;
+    }
+  }
 
   Future<void> _locate() async {
     final l10n = AppLocalizations.of(context)!;
