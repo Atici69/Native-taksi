@@ -632,6 +632,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     setState(() => _requestingTaxi = true);
     try {
       final position = await _locationService.getCurrentPosition();
+      if (!mounted) return;
       final destination = await showDestinationPicker(
         context: context,
         pickupLatitude: position.latitude,
