@@ -148,6 +148,26 @@ void main() {
     client.close();
   });
 
+  test('driver presence uses the backend status enum contract', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response('', 204);
+      }),
+    );
+
+    await client.setDriverPresence(online: true, vehicleId: 'vehicle-1');
+
+    expect(jsonDecode(captured!.body), {
+      'status': 'online',
+      'vehicleId': 'vehicle-1',
+    });
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
