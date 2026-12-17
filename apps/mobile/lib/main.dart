@@ -351,9 +351,6 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       _showMessage(l10n.vehicleApprovalRequired);
       return;
     }
-    if (online && _driverWalletBalanceMinor == null) {
-      await _loadDriverWallet();
-    }
     if (online && (_driverWalletBalanceMinor ?? 0) <= 0) {
       if (!mounted) return;
       _showMessage(l10n.walletBalanceRequired);
