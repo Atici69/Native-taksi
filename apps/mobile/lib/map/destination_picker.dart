@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import '../l10n/generated/app_localizations.dart';
 
 class DestinationSelection {
   const DestinationSelection({this.destination});
@@ -44,8 +45,9 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: const Text('Choose destination'),
+      title: Text(l10n.chooseDestination),
       content: SizedBox(
         width: 560,
         height: 360,
@@ -112,7 +114,7 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
                           Icon(Icons.map_outlined, size: 42),
                           SizedBox(height: 12),
                           Text(
-                            'Map provider is not configured. Set MAP_TILE_URL_TEMPLATE and MAP_ATTRIBUTION at build time.',
+                            l10n.mapProviderNotConfigured,
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -122,8 +124,8 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
             const SizedBox(height: 12),
             Text(
               _destination == null
-                  ? 'Tap the map to choose a destination, or continue without one.'
-                  : 'Destination: ${_destination!.latitude.toStringAsFixed(5)}, ${_destination!.longitude.toStringAsFixed(5)}',
+                  ? l10n.tapMapToChooseDestination
+                  : '${l10n.destination}: ${_destination!.latitude.toStringAsFixed(5)}, ${_destination!.longitude.toStringAsFixed(5)}',
               textAlign: TextAlign.center,
             ),
           ],
@@ -132,13 +134,13 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(
             const DestinationSelection(),
           ),
-          child: const Text('Continue without destination'),
+          child: Text(l10n.continueWithoutDestination),
         ),
         FilledButton(
           onPressed: _destination == null
@@ -146,7 +148,7 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
               : () => Navigator.of(context).pop(
                     DestinationSelection(destination: _destination),
                   ),
-          child: const Text('Confirm destination'),
+          child: Text(l10n.confirmDestination),
         ),
       ],
     );
