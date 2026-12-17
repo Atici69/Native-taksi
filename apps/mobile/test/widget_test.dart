@@ -6,9 +6,10 @@ import 'package:tag_taksi/location/location_service.dart';
 import 'package:tag_taksi/main.dart';
 
 class FakeAuthGateway implements AuthGateway {
-  FakeAuthGateway({this.authenticated = true});
+  FakeAuthGateway({this.authenticated = true, this.balanceMinor = 12345});
 
   final bool authenticated;
+  final int balanceMinor;
   String? receivedCode;
   String? receivedChallenge;
   bool? lastOnline;
@@ -51,7 +52,7 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   Future<Map<String, dynamic>> driverWallet() async => {
-    'balanceMinor': 12345,
+    'balanceMinor': balanceMinor,
     'currency': 'TRY',
   };
 
@@ -165,6 +166,26 @@ void main() {
     expect(gateway.locationConsent, isTrue);
     expect(gateway.lastLatitude, 41.0);
     expect(gateway.lastLongitude, 29.0);
+  });
+
+  testWidgets('zero TAG Wallet balance blocks driver online status', (tester) async {
+    final gateway = FakeAuthGateway(balanceMinor: 0);
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TAG Cüzdan bakiyesi: 0,00 ₺'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(gateway.lastOnline, isNull);
+    expect(find.textContaining('pozitif olması gerekir'), findsOneWidget);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
