@@ -85,6 +85,11 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     notifications: {
       getInbox: async () => [],
       markRead: async () => true,
+      registerDeviceToken: async (input: unknown) => calls.push({ method: "register-push-token", input }),
+      revokeDeviceToken: async (input: unknown) => {
+        calls.push({ method: "revoke-push-token", input });
+        return true;
+      },
     } as unknown as PostgresNotificationRepository,
     walletProvisioning: {
       ensureOwnWalletAccounts: async (userId: string) => [{ accountId: "wallet-1", accountKind: "driver_available", currency: "TRY" }],
@@ -255,5 +260,42 @@ test("driver can move assigned ride through arrival and start endpoints", async 
     headers: { authorization: `Bearer ${token}`, "idempotency-key": "start-1" },
   });
   assert.equal(started.statusCode, 200);
+  await app.close();
+});
+
+
+test("authenticated user can register and revoke only their own push token", async () => {
+  const { app, calls } = await createApp("passenger");
+  const registered = await app.inject({
+    method: "POST",
+    url: "/v1/me/push-token",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { platform: "android", token: "x".repeat(64) },
+  });
+  assert.equal(registered.statusCode, 204);
+  const registration = calls.find((item) => item.method === "register-push-token");
+  assert.equal((registration?.input as { userId: string }).userId, "passenger-user-1");
+
+  const revoked = await app.inject({
+    method: "DELETE",
+    url: "/v1/me/push-token",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { token: "x".repeat(64) },
+  });
+  assert.equal(revoked.statusCode, 204);
+  const revocation = calls.find((item) => item.method === "revoke-push-token");
+  assert.equal((revocation?.input as { userId: string }).userId, "passenger-user-1");
+  await app.close();
+});
+
+test("push token endpoint rejects invalid platform and token", async () => {
+  const { app } = await createApp("driver");
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/me/push-token",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { platform: "web", token: "short" },
+  });
+  assert.equal(response.statusCode, 400);
   await app.close();
 });
