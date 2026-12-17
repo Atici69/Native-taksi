@@ -1,8 +1,8 @@
-# Tak Taksi — Mobil Uygulama Tasarım Referansı
+# TAG Taksi — Mobil Uygulama Tasarım Referansı
 
 Durum: **Görsel yön onaylandı; uygulamaya henüz uygulanmadı.**
 
-Bu belge, 17 Aralık 2026 tarihinde oluşturulan iki ekranlı Tak Taksi konsept görselini temel alan tasarım yönünü kaydeder. Konsept görsel, bu belgenin oluşturulduğu ChatGPT konuşmasında kullanıcı tarafından onaylanmıştır. Görselin kendisi henüz bu depoya ikili dosya olarak eklenmemiştir; uygulama geliştirme sırasında `docs/design/native-taksi-booking-ride-reference.png` konumuna eklenmelidir.
+Bu belge, 17 Aralık 2026 tarihinde oluşturulan iki ekranlı TAG Taksi konsept görselini temel alan tasarım yönünü kaydeder. Konsept görsel, bu belgenin oluşturulduğu ChatGPT konuşmasında kullanıcı tarafından onaylanmıştır. Görselin kendisi henüz bu depoya ikili dosya olarak eklenmemiştir; uygulama geliştirme sırasında `docs/design/tag-taksi-booking-ride-reference.png` konumuna eklenmelidir.
 
 ## Onaylanan görsel yön
 
@@ -16,7 +16,7 @@ Bu belge, 17 Aralık 2026 tarihinde oluşturulan iki ekranlı Tak Taksi konsept 
 ## Konseptteki ekranlar
 
 ### 1. Yolcu — taksi çağrısı / sürücü geliyor
-- Üst alanda Tak Taksi logosu ve bildirim erişimi.
+- Üst alanda TAG Taksi logosu ve bildirim erişimi.
 - Harita üzerinde yolcunun konumu, sürücünün aracı ve tahmini yaklaşma bilgisi.
 - Alt bilgi panelinde çağrı durumu, mesafe/süre ve tahmini varış bilgisi.
 - Çağrı iptali gibi eylemler belirgin olmalı.
