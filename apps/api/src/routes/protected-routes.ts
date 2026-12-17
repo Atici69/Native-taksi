@@ -9,6 +9,8 @@ import { PostgresDriverReviewRepository } from "../admin/postgres-driver-review-
 import { topUpDriverWallet, type WalletTopUpRepository } from "../wallet/top-up.js";
 import { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
 import { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
+import { PostgresTariffRepository } from "../tariff/postgres-tariff-repository.js";
+import { estimateFare } from "../tariff/estimate.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -19,6 +21,7 @@ export interface ProtectedRouteDependencies {
   walletTopUps: WalletTopUpRepository;
   walletProvisioning: PostgresWalletAccountProvisioningRepository;
   notifications: PostgresNotificationRepository;
+  tariffs: PostgresTariffRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -50,6 +53,26 @@ const consentSchema = z.object({ granted: z.boolean() }).strict();
 const topUpSchema = z.object({
   amountMinor: z.number().int().safe().positive(),
   externalReference: z.string().trim().min(1).max(160),
+}).strict();
+
+const tariffDraftSchema = z.object({
+  regionCode: z.string().trim().min(1).max(16),
+  vehicleClass: z.string().trim().min(1).max(40),
+  versionLabel: z.string().trim().min(1).max(80),
+  sourceReference: z.string().url().startsWith("https://").max(500),
+  effectiveFrom: z.string().datetime(),
+  effectiveUntil: z.string().datetime().optional(),
+  openingFareMinor: z.number().int().safe().nonnegative(),
+  perKilometerMinor: z.number().int().safe().nonnegative(),
+  perMinuteMinor: z.number().int().safe().nonnegative(),
+  minimumFareMinor: z.number().int().safe().nonnegative(),
+}).strict();
+
+const tariffEstimateSchema = z.object({
+  regionCode: z.string().trim().min(1).max(16),
+  vehicleClass: z.string().trim().min(1).max(40),
+  distanceMeters: z.number().int().safe().nonnegative(),
+  durationSeconds: z.number().int().safe().nonnegative(),
 }).strict();
 
 const reviewSchema = z.object({
@@ -117,6 +140,92 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.get("/v1/tariffs/current", async (request, reply) => {
+    const query = z.object({
+      regionCode: z.string().trim().min(1).max(16),
+      vehicleClass: z.string().trim().min(1).max(40),
+    }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "invalid_request" });
+    const tariff = await dependencies.tariffs.getCurrentTariff(
+      query.data.regionCode,
+      query.data.vehicleClass,
+      new Date(),
+    );
+    return tariff ? { tariff } : reply.code(404).send({ error: "tariff_not_found" });
+  });
+
+  app.post("/v1/tariffs/estimate", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "passenger") && !hasRole(user, "driver")) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const parsed = tariffEstimateSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    const now = new Date();
+    const tariff = await dependencies.tariffs.getCurrentTariff(
+      parsed.data.regionCode,
+      parsed.data.vehicleClass,
+      now,
+    );
+    if (!tariff) return reply.code(404).send({ error: "tariff_not_found" });
+    return {
+      estimate: estimateFare(tariff, {
+        distanceMeters: parsed.data.distanceMeters,
+        durationSeconds: parsed.data.durationSeconds,
+        at: now,
+      }),
+      disclaimer: "This is a non-binding estimate only. Final passenger fare is the amount recorded by the approved taximeter and Taxi Financial Device.",
+    };
+  });
+
+  app.post("/v1/admin/tariffs", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = tariffDraftSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const { effectiveUntil, ...draftFields } = parsed.data;
+      const id = await dependencies.tariffs.createDraft({
+        ...draftFields,
+        effectiveFrom: new Date(parsed.data.effectiveFrom),
+        ...(effectiveUntil ? { effectiveUntil: new Date(effectiveUntil) } : {}),
+      }, user.userId);
+      return reply.code(201).send({ tariffId: id, status: "draft" });
+    } catch {
+      return reply.code(409).send({ error: "tariff_draft_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/tariffs/:tariffId/approve", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ tariffId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.tariffs.approveDraft(params.data.tariffId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "tariff_approval_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/tariffs/:tariffId/publish", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ tariffId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.tariffs.publishApproved(params.data.tariffId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "tariff_publication_rejected" });
+    }
+  });
 
   app.get("/v1/notifications", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
