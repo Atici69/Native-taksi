@@ -31,8 +31,8 @@ export class PostgresDriverReviewRepository {
       );
       if (reviewer.rowCount !== 1) throw new Error("Forbidden: driver review permission is required.");
       const updated = await client.query(
-        "UPDATE driver_applications SET status = 'under_review', updated_at = $3 WHERE id = $1 AND status = 'submitted' RETURNING user_id::text",
-        [applicationId, authenticatedReviewerId, now],
+        "UPDATE driver_applications SET status = 'under_review', updated_at = $2 WHERE id = $1 AND status = 'submitted' RETURNING user_id::text",
+        [applicationId, now],
       );
       if (updated.rowCount !== 1) throw new Error("Only a submitted application can enter review.");
       await client.query(
