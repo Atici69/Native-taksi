@@ -1,4 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
+import { AuthService } from "./auth/auth-service.js";
+import { HttpSmsOtpProvider, UnavailableSmsOtpProvider } from "./auth/sms-otp-provider.js";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { PostgresAuthRepository } from "./auth/postgres-auth-repository.js";
@@ -22,6 +25,26 @@ const pool = config.DATABASE_URL
   : undefined;
 
 const authRepository = pool ? new PostgresAuthRepository(pool) : undefined;
+if (config.SMS_OTP_ENDPOINT && (!config.SMS_OTP_API_KEY || !config.OTP_HMAC_SECRET)) {
+  throw new Error("SMS_OTP_ENDPOINT requires SMS_OTP_API_KEY and OTP_HMAC_SECRET.");
+}
+const smsOtpProvider = config.SMS_OTP_ENDPOINT
+  ? new HttpSmsOtpProvider(
+      config.SMS_OTP_ENDPOINT,
+      config.SMS_OTP_API_KEY!,
+      config.SMS_OTP_SENDER,
+    )
+  : new UnavailableSmsOtpProvider();
+const authRoutes = pool && authRepository
+  ? {
+      service: new AuthService(
+        authRepository,
+        smsOtpProvider,
+        config.OTP_HMAC_SECRET ?? randomBytes(32).toString("hex"),
+      ),
+      repository: authRepository,
+    }
+  : undefined;
 const protectedRoutes = pool && authRepository
   ? {
       auth: authRepository,
@@ -44,6 +67,7 @@ const protectedRoutes = pool && authRepository
 const app = await buildApp({
   config,
   ...(pool ? { pool } : {}),
+  ...(authRoutes ? { auth: authRoutes } : {}),
   ...(protectedRoutes ? { protectedRoutes } : {}),
 });
 
