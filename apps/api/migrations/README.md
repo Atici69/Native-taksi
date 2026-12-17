@@ -8,3 +8,5 @@ A ride cannot be marked completed unless the database row contains a positive TR
 
 The schema is a foundation, not a complete production data model. Before production, add transactional state-transition services, strict row-level authorization, retention policies, encryption/key management for sensitive documents, and reviewed backup/restore procedures.
 Migration 0021 adds per-device FCM registration tokens. The API stores tokens per authenticated user and platform; users can revoke their own token. Tokens are secrets and must not be logged or exposed in administrative exports. Apply this migration before enabling push delivery.
+
+Migration 0022 adds retry counters, scheduling and a lease timestamp for message translations. The translation worker claims rows with `FOR UPDATE SKIP LOCKED`, performs provider calls outside the claim transaction, and retries transient failures with bounded backoff. Rows stop being claimed after their configured attempt limit. Original message text remains authoritative and is always shown when no valid translation is available.

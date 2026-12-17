@@ -59,6 +59,18 @@ const app = await buildApp({
   ...(protectedRoutes ? { protectedRoutes } : {}),
 });
 
+const messagingRepository = protectedRoutes?.messaging?.repository;
+let translationCycleRunning = false;
+const translationTimer = translationProvider && messagingRepository
+  ? setInterval(() => {
+      if (translationCycleRunning) return;
+      translationCycleRunning = true;
+      void messagingRepository.deliverPendingTranslations(new Date(), translationProvider)
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi translation cycle failed"))
+        .finally(() => { translationCycleRunning = false; });
+    }, 3_000)
+  : undefined;
+
 const notificationRepository = protectedRoutes?.notifications;
 let notificationCycleRunning = false;
 const notificationTimer = notificationRepository
@@ -99,6 +111,7 @@ try {
 async function shutdown(signal: string): Promise<void> {
   if (dispatchTimer) clearInterval(dispatchTimer);
   if (notificationTimer) clearInterval(notificationTimer);
+  if (translationTimer) clearInterval(translationTimer);
   app.log.info({ signal }, "Shutting down TAG Taksi API");
   await app.close();
   await pool?.end();
