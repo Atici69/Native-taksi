@@ -11,6 +11,8 @@ import { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-
 import { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
 import { PostgresTariffRepository } from "../tariff/postgres-tariff-repository.js";
 import { estimateFare } from "../tariff/estimate.js";
+import { PostgresMeterEvidenceRepository } from "../rides/postgres-meter-evidence-repository.js";
+import type { MeterEvidenceVerifier } from "../rides/lifecycle.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -22,6 +24,7 @@ export interface ProtectedRouteDependencies {
   walletProvisioning: PostgresWalletAccountProvisioningRepository;
   notifications: PostgresNotificationRepository;
   tariffs: PostgresTariffRepository;
+  meterEvidence?: { repository: PostgresMeterEvidenceRepository; verifier: MeterEvidenceVerifier };
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -53,6 +56,22 @@ const consentSchema = z.object({ granted: z.boolean() }).strict();
 const topUpSchema = z.object({
   amountMinor: z.number().int().safe().positive(),
   externalReference: z.string().trim().min(1).max(160),
+}).strict();
+
+const meterDeviceRegistrationSchema = z.object({
+  vehicleId: z.string().uuid(),
+  providerCode: z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+  externalDeviceId: z.string().trim().min(1).max(128),
+  verificationKeyReference: z.string().startsWith("secret-manager://").max(200),
+}).strict();
+
+const meterCompletionSchema = z.object({
+  deviceId: z.string().trim().min(1).max(128),
+  transactionReference: z.string().trim().min(1).max(128),
+  amountMinor: z.number().int().safe().positive(),
+  currency: z.literal("TRY"),
+  capturedAt: z.string().datetime(),
+  signedPayload: z.string().min(1).max(100_000),
 }).strict();
 
 const tariffDraftSchema = z.object({
@@ -140,6 +159,61 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.post("/v1/admin/meter-devices", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = meterDeviceRegistrationSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const id = await dependencies.meterEvidence?.repository.registerDevice(parsed.data, user.userId);
+      if (!id) return reply.code(503).send({ error: "meter_provider_not_configured" });
+      return reply.code(201).send({ meterDeviceId: id, status: "pending" });
+    } catch {
+      return reply.code(409).send({ error: "meter_device_registration_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/meter-devices/:meterDeviceId/approve", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ meterDeviceId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    if (!dependencies.meterEvidence) return reply.code(503).send({ error: "meter_provider_not_configured" });
+    try {
+      await dependencies.meterEvidence.repository.approveDevice(params.data.meterDeviceId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "meter_device_approval_rejected" });
+    }
+  });
+
+  app.post("/v1/rides/:rideId/meter-completion", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const parsed = meterCompletionSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    if (!dependencies.meterEvidence) return reply.code(503).send({ error: "meter_provider_not_configured" });
+    try {
+      const result = await dependencies.meterEvidence.repository.completeRideWithMeterEvidence({
+        rideId: params.data.rideId,
+        authenticatedDriverId: user.userId,
+        reading: {
+          ...parsed.data,
+          capturedAt: new Date(parsed.data.capturedAt),
+        },
+        verifier: dependencies.meterEvidence.verifier,
+        now: new Date(),
+      });
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "meter_evidence_rejected" });
+    }
+  });
 
   app.get("/v1/tariffs/current", async (request, reply) => {
     const query = z.object({
