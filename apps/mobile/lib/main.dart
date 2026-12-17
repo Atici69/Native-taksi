@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
