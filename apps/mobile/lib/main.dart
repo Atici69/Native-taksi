@@ -740,7 +740,7 @@ class _DriverOffersSection extends StatelessWidget {
                                 style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 3),
-                              Text(l10n.pickupDistance + ': ' + (distance?.toString() ?? '—') + ' m'),
+                              Text('${l10n.pickupDistance}: ${distance ?? '—'} m'),
                             ],
                           ),
                         ),
