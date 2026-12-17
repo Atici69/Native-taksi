@@ -252,16 +252,19 @@ class FakeAuthGateway implements AuthGateway {
 }
 
 class FakeLocationGateway implements LocationGateway {
+  FakeLocationGateway({this.permission = LocationPermissionState.always});
+
+  final LocationPermissionState permission;
+  bool settingsOpened = false;
+
   @override
   Future<bool> isServiceEnabled() async => true;
 
   @override
-  Future<LocationPermissionState> checkPermission() async =>
-      LocationPermissionState.always;
+  Future<LocationPermissionState> checkPermission() async => permission;
 
   @override
-  Future<LocationPermissionState> requestPermission() async =>
-      LocationPermissionState.always;
+  Future<LocationPermissionState> requestPermission() async => permission;
 
   @override
   Future<DevicePosition> getCurrentPosition() async => DevicePosition(
@@ -276,7 +279,10 @@ class FakeLocationGateway implements LocationGateway {
       const Stream.empty();
 
   @override
-  Future<bool> openAppSettings() async => true;
+  Future<bool> openAppSettings() async {
+    settingsOpened = true;
+    return true;
+  }
 }
 
 void main() {
@@ -569,6 +575,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('Yönetim'), findsNothing);
+  });
+
+  testWidgets('driver cannot go online without always-on location permission', (tester) async {
+    final gateway = FakeLocationGateway(permission: LocationPermissionState.whileInUse);
+    final authGateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: authGateway,
+      locationGateway: gateway,
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+
+    final onlineSwitch = find.byType(Switch);
+    await tester.ensureVisible(onlineSwitch);
+    await tester.pump();
+    await tester.tap(onlineSwitch);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Devam et'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Arka plan konum izni gerekli'), findsOneWidget);
+    expect(authGateway.lastOnline, isNull);
+    await tester.tap(find.text('Ayarları aç'));
+    await tester.pumpAndSettle();
+    expect(gateway.settingsOpened, isTrue);
+    expect(authGateway.lastOnline, isNull);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
