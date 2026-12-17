@@ -135,3 +135,13 @@ flutter run
 - Yolculuk durumu, tarih, alım/varış koordinatları ve varsa doğrulanmış taksimetre tutarı gösterilir.
 - Yolcu hizmet bedeli snapshot'ı varsa taksimetre ücretinden ayrı şekilde görüntülenir.
 - Bu ekran sürücü kazancını hesaplamaz; sürücü platform kesintisi ve mutabakatı ayrı finansal modül gerektirir.
+
+
+## Sürücü arka plan konum akışı
+
+- Sürücü çevrim içi olmadan önce konum izninin `always` düzeyinde olması gerekir; yalnızca uygulama kullanılırken izni yeterli değildir.
+- Android'de Geolocator foreground location service kalıcı bir bildirim ve wake lock ile çalışır.
+- iOS'ta `UIBackgroundModes=location`, Always usage açıklamaları ve `allowBackgroundLocationUpdates` etkinleştirilir.
+- Android manifestinde background location, location foreground service, notification ve wake lock izinleri tanımlanır.
+- Kullanıcı açık bilgilendirme ekranını kabul etmeden sürücü çevrim içi olamaz. İzin eksikse uygulama sistem ayarlarına yönlendirme sunar.
+- Konum stream'i hata verirse sürücü güvenli şekilde çevrim dışı alınır; kullanıcı elle çevrim dışı olduğunda stream kapatılır.
