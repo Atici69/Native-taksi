@@ -197,6 +197,37 @@ void main() {
     client.close();
   });
 
+  test('driver offers are loaded and ride acceptance carries idempotency key', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(jsonEncode({
+            'offers': [{
+              'rideId': 'ride-1',
+              'distanceMeters': 450,
+              'pickup': {'latitude': 41.0, 'longitude': 29.0},
+              'destination': null,
+              'estimatedFareMinor': 12345,
+            }],
+          }), 200);
+        }
+        return http.Response(jsonEncode({'rideId': 'ride-1', 'status': 'accepted'}), 200);
+      }),
+    );
+
+    final offers = await client.driverOffers();
+    await client.acceptRide('ride-1', idempotencyKey: 'accept-ride-1');
+
+    expect(offers['offers'], isA<List<dynamic>>());
+    expect(requests.last.url.path, '/v1/rides/ride-1/accept');
+    expect(requests.last.headers['idempotency-key'], 'accept-ride-1');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
