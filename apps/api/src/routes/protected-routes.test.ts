@@ -257,5 +257,3 @@ test("driver can move assigned ride through arrival and start endpoints", async 
   assert.equal(started.statusCode, 200);
   await app.close();
 });
-
-});
