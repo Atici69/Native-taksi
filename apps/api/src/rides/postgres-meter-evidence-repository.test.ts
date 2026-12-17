@@ -55,7 +55,7 @@ test("meter device registration requires operations and approved active vehicle"
     verificationKeyReference: "secret-manager://meter/vendor/key-1",
   }, "operations-1");
   assert.equal(id, "meter-internal-1");
-  assert.ok(calls.includes("COMMIT"));
+  assert.ok(calls.some((call) => call.sql === "COMMIT"));
   const noVehicle = fakePool({ vehicle: false });
   await assert.rejects(new PostgresMeterEvidenceRepository(noVehicle.pool).registerDevice({
     vehicleId: "vehicle-1",
