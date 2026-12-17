@@ -13,6 +13,7 @@ import type { PostgresRideMessagingRepository } from "../messaging/postgres-ride
 import type { PostgresDriverOnboardingRepository } from "../identity/driver-onboarding.js";
 import type { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 import type { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
+import type { PostgresCampaignReferralRepository } from "../campaigns/postgres-campaign-referral-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -31,6 +32,17 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
   } as unknown as PostgresAuthRepository;
   const protectedRoutes: ProtectedRouteDependencies = {
     auth,
+    campaigns: {
+      listActiveCampaigns: async () => [],
+      claimCampaign: async () => ({ claimId: "claim-1", replayed: false }),
+      getReferralCode: async () => "A1B2C3D4E5F6",
+      attributeReferral: async () => "referral-1",
+      createDraft: async () => "campaign-1",
+      approveCampaign: async () => undefined,
+      publishCampaign: async () => undefined,
+      pauseCampaign: async () => undefined,
+      reviewReferral: async () => undefined,
+    } as unknown as PostgresCampaignReferralRepository,
     locations: {
       setLocationConsent: async (...args: unknown[]) => calls.push({ method: "consent", input: args }),
       setOnline: async (...args: unknown[]) => calls.push({ method: "online", input: args }),
@@ -255,5 +267,43 @@ test("driver can move assigned ride through arrival and start endpoints", async 
     headers: { authorization: `Bearer ${token}`, "idempotency-key": "start-1" },
   });
   assert.equal(started.statusCode, 200);
+  await app.close();
+});
+
+test("authenticated users can view campaigns and obtain referral code", async () => {
+  const { app } = await createApp("driver");
+  const campaigns = await app.inject({
+    method: "GET",
+    url: "/v1/campaigns",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(campaigns.statusCode, 200);
+  const referral = await app.inject({
+    method: "GET",
+    url: "/v1/referrals",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(referral.statusCode, 200);
+  assert.equal(referral.json().code, "A1B2C3D4E5F6");
+  await app.close();
+});
+
+test("operations role can create a campaign draft", async () => {
+  const { app } = await createApp("operations");
+  const response = await app.inject({
+    method: "POST",
+    url: "/v1/admin/campaigns",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      code: "WINTER26",
+      title: "Winter campaign",
+      description: "Campaign details",
+      terms: "Terms apply",
+      audience: "all",
+      startsAt: "2026-12-17T12:00:00.000Z",
+      endsAt: "2027-01-17T12:00:00.000Z",
+    },
+  });
+  assert.equal(response.statusCode, 201);
   await app.close();
 });
