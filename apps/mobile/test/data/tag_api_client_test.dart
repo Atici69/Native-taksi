@@ -60,17 +60,58 @@ void main() {
     client.close();
   });
 
+  test('OTP request returns the server challenge ID and selected language', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'challengeId': '00000000-0000-4000-8000-000000000001',
+            'expiresAt': '2026-12-17T20:00:00.000Z',
+          }),
+          202,
+        );
+      }),
+    );
+
+    final challengeId = await client.requestOtp(
+      '+905551112233',
+      language: 'tr',
+    );
+
+    expect(challengeId, '00000000-0000-4000-8000-000000000001');
+    expect(jsonDecode(captured!.body), {
+      'phoneE164': '+905551112233',
+      'language': 'tr',
+    });
+    client.close();
+  });
+
   test('OTP verification stores access and refresh tokens securely', () async {
     final store = FakeTokenStore();
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
       tokenStore: store,
       client: MockClient((request) async => http.Response(
-        jsonEncode({'accessToken': 'new-access', 'refreshToken': 'new-refresh'}),
+        jsonEncode({
+          'user': {'id': 'user-1', 'roles': ['passenger']},
+          'tokens': {
+            'accessToken': 'new-access',
+            'refreshToken': 'new-refresh',
+            'tokenType': 'Bearer',
+          },
+        }),
         200,
       )),
     );
-    await client.verifyOtp(phoneE164: '+905551112233', code: '123456');
+    await client.verifyOtp(
+      challengeId: '00000000-0000-4000-8000-000000000001',
+      phoneE164: '+905551112233',
+      code: '123456',
+    );
     expect(store.access, 'new-access');
     expect(store.refresh, 'new-refresh');
     client.close();
@@ -87,8 +128,12 @@ void main() {
         if (request.url.path.endsWith('/refresh')) {
           expect(jsonDecode(request.body)['refreshToken'], 'refresh-token');
           return http.Response(jsonEncode({
-            'accessToken': 'rotated-access',
-            'refreshToken': 'rotated-refresh',
+            'user': {'id': 'user-1', 'roles': ['passenger']},
+            'tokens': {
+              'accessToken': 'rotated-access',
+              'refreshToken': 'rotated-refresh',
+              'tokenType': 'Bearer',
+            },
           }), 200);
         }
         return http.Response('', 204);
@@ -100,6 +145,26 @@ void main() {
     await client.logout();
     expect(store.cleared, isTrue);
     expect(callCount, 2);
+    client.close();
+  });
+
+  test('driver presence uses the backend status enum contract', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response('', 204);
+      }),
+    );
+
+    await client.setDriverPresence(online: true, vehicleId: 'vehicle-1');
+
+    expect(jsonDecode(captured!.body), {
+      'status': 'online',
+      'vehicleId': 'vehicle-1',
+    });
     client.close();
   });
 

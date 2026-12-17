@@ -129,29 +129,59 @@ class TagApiClient {
     throw const FormatException('API response must be a JSON object.');
   }
 
-  Future<void> requestOtp(String phoneE164) async {
-    await _request(
+  Future<String> requestOtp(String phoneE164, {String language = 'tr'}) async {
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneE164)) {
+      throw ArgumentError.value(phoneE164, 'phoneE164', 'Must be an E.164 phone number.');
+    }
+    if (!const {'tr', 'en', 'ar'}.contains(language)) {
+      throw ArgumentError.value(language, 'language', 'Unsupported language.');
+    }
+    final response = await _request(
       'POST',
       '/v1/auth/otp/request',
-      body: {'phoneE164': phoneE164},
+      body: {'phoneE164': phoneE164, 'language': language},
       authenticated: false,
     );
+    final challengeId = response['challengeId']?.toString();
+    if (challengeId == null ||
+        !RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$').hasMatch(challengeId)) {
+      throw const FormatException('OTP request response did not contain a valid challenge ID.');
+    }
+    return challengeId;
   }
 
   Future<void> verifyOtp({
+    required String challengeId,
     required String phoneE164,
     required String code,
   }) async {
+    if (!RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$').hasMatch(challengeId)) {
+      throw ArgumentError.value(challengeId, 'challengeId', 'Must be a UUID.');
+    }
+    if (!RegExp(r'^\+[1-9]\d{7,14}$').hasMatch(phoneE164)) {
+      throw ArgumentError.value(phoneE164, 'phoneE164', 'Must be an E.164 phone number.');
+    }
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw ArgumentError.value(code, 'code', 'Must be a six-digit OTP.');
+    }
     final response = await _request(
       'POST',
       '/v1/auth/otp/verify',
-      body: {'phoneE164': phoneE164, 'code': code},
+      body: {
+        'challengeId': challengeId,
+        'phoneE164': phoneE164,
+        'code': code,
+      },
       authenticated: false,
     );
-    final access = response['accessToken']?.toString();
-    final refresh = response['refreshToken']?.toString();
-    if (access == null || refresh == null) {
-      throw const FormatException('OTP verification response did not contain session tokens.');
+    final tokens = response['tokens'];
+    if (tokens is! Map<String, dynamic>) {
+      throw const FormatException('OTP verification response did not contain a tokens object.');
+    }
+    final access = tokens['accessToken']?.toString();
+    final refresh = tokens['refreshToken']?.toString();
+    if (access == null || access.isEmpty || refresh == null || refresh.isEmpty) {
+      throw const FormatException('OTP verification response did not contain valid session tokens.');
     }
     await _tokenStore.writeTokens(accessToken: access, refreshToken: refresh);
   }
@@ -167,10 +197,15 @@ class TagApiClient {
       body: {'refreshToken': refresh},
       authenticated: false,
     );
-    final access = response['accessToken']?.toString();
-    final nextRefresh = response['refreshToken']?.toString();
-    if (access == null || nextRefresh == null) {
-      throw const FormatException('Refresh response did not contain rotated session tokens.');
+    final tokens = response['tokens'];
+    if (tokens is! Map<String, dynamic>) {
+      throw const FormatException('Refresh response did not contain a tokens object.');
+    }
+    final access = tokens['accessToken']?.toString();
+    final nextRefresh = tokens['refreshToken']?.toString();
+    if (access == null || access.isEmpty ||
+        nextRefresh == null || nextRefresh.isEmpty) {
+      throw const FormatException('Refresh response did not contain valid rotated session tokens.');
     }
     await _tokenStore.writeTokens(accessToken: access, refreshToken: nextRefresh);
   }
@@ -282,7 +317,7 @@ class TagApiClient {
         'POST',
         '/v1/driver/presence',
         body: {
-          'online': online,
+          'status': online ? 'online' : 'offline',
           if (vehicleId != null) 'vehicleId': vehicleId,
         },
       );
