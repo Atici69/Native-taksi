@@ -74,5 +74,15 @@
   "acceptRide": "Accept",
   "rideAccepted": "You accepted the ride request.",
   "rideAcceptFailed": "The ride could not be accepted. It may have expired or been assigned to another driver.",
-  "driverOffersFailed": "Incoming ride requests could not be loaded."
+  "driverOffersFailed": "Incoming ride requests could not be loaded.",
+  "driverArrived": "You have arrived at the pickup point.",
+  "rideStatusUpdateFailed": "The ride status could not be updated.",
+  "rideStarted": "The ride has started.",
+  "rideAcceptedStatus": "Ride accepted",
+  "driverArrivedStatus": "Arrived at pickup",
+  "rideInProgressStatus": "Ride in progress",
+  "activeRideTitle": "Active ride",
+  "markDriverArrived": "I have arrived",
+  "startRide": "Start ride",
+  "meterCompletionPending": "A verified taximeter device integration is required to complete the ride. The app does not calculate the fare."
 }
