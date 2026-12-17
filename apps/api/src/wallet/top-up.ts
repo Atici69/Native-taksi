@@ -69,6 +69,19 @@ export async function topUpDriverWallet(
     }
 
     const dealerBalance = await tx.getDealerAvailableBalanceForUpdate(command.dealerId);
+
+    // Re-check after acquiring the dealer account lock. A concurrent retry may
+    // have posted the same idempotency key while this transaction was waiting.
+    const existingAfterLock = await tx.findTopUpByIdempotencyKey(command.idempotencyKey);
+    if (existingAfterLock) {
+      const sameCommand = existingAfterLock.dealerId === command.dealerId &&
+        existingAfterLock.driverId === command.driverId &&
+        existingAfterLock.amountMinor === command.amountMinor &&
+        existingAfterLock.externalReference === command.externalReference;
+      if (!sameCommand) throw new Error("Idempotency key was already used for a different top-up.");
+      return { receipt: existingAfterLock, replayed: true };
+    }
+
     if (!Number.isSafeInteger(dealerBalance) || dealerBalance < command.amountMinor) {
       throw new Error("Dealer wallet has insufficient available balance.");
     }
