@@ -13,12 +13,13 @@ import type { PostgresRideMessagingRepository } from "../messaging/postgres-ride
 import type { PostgresDriverOnboardingRepository } from "../identity/driver-onboarding.js";
 import type { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 import type { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
+import type { PostgresPassengerServiceFeeRepository } from "../fees/postgres-passenger-service-fee-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
 const token = "a".repeat(40);
 
-async function createApp(role: "passenger" | "driver" | "dealer" | "operations") {
+async function createApp(role: "passenger" | "driver" | "dealer" | "operations" | "system_admin") {
   const calls: Array<{ method: string; input?: unknown }> = [];
   const auth = {
     authenticateAccessToken: async () => ({
@@ -52,6 +53,36 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     } as unknown as PostgresRideRequestRepository,
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
+    passengerServiceFee: {
+      getSettings: async () => ({
+        enabled: false,
+        amountMinor: 2000,
+        vatRateBps: 0,
+        version: 1,
+        updatedBy: null,
+        updatedAt: new Date(),
+        changeReason: "initial_configuration",
+      }),
+      updateSettings: async (input: {
+        actorUserId: string;
+        enabled: boolean;
+        amountMinor: number;
+        vatRateBps: number;
+        reason: string;
+        now: Date;
+      }) => {
+        if (input.enabled && input.vatRateBps <= 0) throw new TypeError("VAT rate must be configured");
+        return {
+          enabled: input.enabled,
+          amountMinor: input.amountMinor,
+          vatRateBps: input.vatRateBps,
+          version: 2,
+          updatedBy: input.actorUserId,
+          updatedAt: input.now,
+          changeReason: input.reason,
+        };
+      },
+    } as unknown as PostgresPassengerServiceFeeRepository,
     rideLifecycle: {
       listRides: async () => [],
       getRide: async () => ({ rideId: "ride-1", status: "accepted" }),
@@ -96,6 +127,66 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
   });
   return { app, calls };
 }
+
+test("system admin can read passenger service fee settings and preview", async () => {
+  const { app } = await createApp("system_admin");
+  const response = await app.inject({
+    method: "GET",
+    url: "/v1/admin/passenger-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().settings.enabled, false);
+  assert.equal(response.json().preview.totalMinor, 0);
+  await app.close();
+});
+
+test("passenger cannot read passenger service fee admin settings", async () => {
+  const { app } = await createApp("passenger");
+  const response = await app.inject({
+    method: "GET",
+    url: "/v1/admin/passenger-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 403);
+  await app.close();
+});
+
+test("system admin can enable passenger fee after configuring VAT", async () => {
+  const { app } = await createApp("system_admin");
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/v1/admin/passenger-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      enabled: true,
+      amountMinor: 2000,
+      vatRateBps: 2000,
+      reason: "approved configuration",
+    },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().settings.enabled, true);
+  assert.equal(response.json().preview.totalMinor, 2400);
+  await app.close();
+});
+
+test("system admin cannot enable passenger fee without VAT rate", async () => {
+  const { app } = await createApp("system_admin");
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/v1/admin/passenger-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      enabled: true,
+      amountMinor: 2000,
+      vatRateBps: 0,
+      reason: "missing VAT",
+    },
+  });
+  assert.equal(response.statusCode, 400);
+  await app.close();
+});
 
 test("protected ride endpoint rejects missing bearer token", async () => {
   const { app } = await createApp("passenger");
