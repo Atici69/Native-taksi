@@ -65,5 +65,8 @@
   "driverOffline": "You are now offline.",
   "driverLocationConsentTitle": "Driver location sharing",
   "driverLocationLost": "Location could not be updated. You were switched offline for safety.",
-  "driverBackgroundOffline": "You were switched offline because the app moved to the background."
+  "driverBackgroundOffline": "You were switched offline because the app moved to the background.",
+  "walletBalance": "TAG Wallet balance",
+  "walletBalanceRequired": "A positive TAG Wallet balance is required to go online. Contact your authorized dealer.",
+  "walletLoadFailed": "TAG Wallet balance could not be loaded."
 }
