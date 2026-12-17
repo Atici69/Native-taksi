@@ -109,6 +109,9 @@ class _ModeHomePageState extends State<ModeHomePage> {
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
   bool _requestingTaxi = false;
+  bool _loadingVehicles = false;
+  List<Map<String, dynamic>> _driverVehicles = [];
+  String? _selectedVehicleId;
 
   bool get _isDriver => _mode == AppMode.driver;
 
@@ -183,13 +186,22 @@ class _ModeHomePageState extends State<ModeHomePage> {
             const SizedBox(height: 20),
             _ModeSwitcher(
               mode: _mode,
-              onChanged: (mode) => setState(() => _mode = mode),
+              onChanged: (mode) {
+                setState(() => _mode = mode);
+                if (mode == AppMode.driver) _loadDriverVehicles();
+              },
             ),
             const SizedBox(height: 18),
             if (_isDriver) ...[
               _DriverStatusCard(
                 online: _driverOnline,
-                onChanged: (value) => setState(() => _driverOnline = value),
+                loadingVehicles: _loadingVehicles,
+                vehicles: _driverVehicles
+                    .where((vehicle) => vehicle['approvalStatus'] == 'approved')
+                    .toList(growable: false),
+                selectedVehicleId: _selectedVehicleId,
+                onVehicleChanged: (value) => setState(() => _selectedVehicleId = value),
+                onChanged: _changeDriverPresence,
               ),
               const SizedBox(height: 16),
             ],
@@ -242,6 +254,55 @@ class _ModeHomePageState extends State<ModeHomePage> {
         },
       ),
     );
+  }
+
+  Future<void> _loadDriverVehicles() async {
+    if (_loadingVehicles) return;
+    setState(() => _loadingVehicles = true);
+    try {
+      final vehicles = await widget.gateway.listDriverVehicles();
+      if (!mounted) return;
+      final approved = vehicles.where((vehicle) => vehicle['approvalStatus'] == 'approved').toList();
+      String? selected;
+      for (final vehicle in approved) {
+        if (vehicle['active'] == true) {
+          selected = vehicle['vehicleId']?.toString();
+          break;
+        }
+      }
+      selected ??= approved.isNotEmpty ? approved.first['vehicleId']?.toString() : null;
+      setState(() {
+        _driverVehicles = vehicles;
+        _selectedVehicleId = selected;
+      });
+    } on ApiException {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.driverVehiclesFailed);
+    } catch (_) {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.driverVehiclesFailed);
+    } finally {
+      if (mounted) setState(() => _loadingVehicles = false);
+    }
+  }
+
+  Future<void> _changeDriverPresence(bool online) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (online && _selectedVehicleId == null) {
+      _showMessage(l10n.vehicleApprovalRequired);
+      return;
+    }
+    try {
+      await widget.gateway.setDriverPresence(
+        online: online,
+        vehicleId: online ? _selectedVehicleId : null,
+      );
+      if (!mounted) return;
+      setState(() => _driverOnline = online);
+      _showMessage(online ? l10n.driverOnline : l10n.driverOffline);
+    } on ApiException {
+      if (mounted) _showMessage(l10n.driverAvailabilityFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.driverAvailabilityFailed);
+    }
   }
 
   Future<void> _requestTaxi() async {
@@ -329,9 +390,20 @@ class _ModeSwitcher extends StatelessWidget {
 }
 
 class _DriverStatusCard extends StatelessWidget {
-  const _DriverStatusCard({required this.online, required this.onChanged});
+  const _DriverStatusCard({
+    required this.online,
+    required this.loadingVehicles,
+    required this.vehicles,
+    required this.selectedVehicleId,
+    required this.onVehicleChanged,
+    required this.onChanged,
+  });
 
   final bool online;
+  final bool loadingVehicles;
+  final List<Map<String, dynamic>> vehicles;
+  final String? selectedVehicleId;
+  final ValueChanged<String?> onVehicleChanged;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -361,9 +433,40 @@ class _DriverStatusCard extends StatelessWidget {
                 ],
               ),
             ),
-            Switch(value: online, onChanged: onChanged),
+            Switch(value: online, onChanged: loadingVehicles ? null : onChanged),
           ],
         ),
+        if (loadingVehicles) ...[
+          const SizedBox(height: 12),
+          const LinearProgressIndicator(),
+        ],
+        if (vehicles.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: selectedVehicleId,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.vehicleSelection,
+              border: const OutlineInputBorder(),
+            ),
+            items: vehicles.map((vehicle) {
+              final id = vehicle['vehicleId']?.toString() ?? '';
+              final plate = vehicle['plateNumber']?.toString() ?? '';
+              final make = vehicle['make']?.toString() ?? '';
+              final model = vehicle['model']?.toString() ?? '';
+              return DropdownMenuItem<String>(
+                value: id,
+                child: Text('$plate • $make $model'),
+              );
+            }).toList(growable: false),
+            onChanged: online || loadingVehicles ? null : onVehicleChanged,
+          ),
+        ] else if (!loadingVehicles) ...[
+          const SizedBox(height: 12),
+          Text(l10n.vehicleApprovalRequired),
+        ],
+      ],
+    ),
       ),
     );
   }
