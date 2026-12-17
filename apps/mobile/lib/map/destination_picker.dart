@@ -10,6 +10,7 @@ class DestinationSelection {
 }
 
 const _tileUrlTemplate = String.fromEnvironment('MAP_TILE_URL_TEMPLATE');
+const _mapUserAgentPackage = String.fromEnvironment('MAP_USER_AGENT_PACKAGE');
 const _mapAttribution = String.fromEnvironment(
   'MAP_ATTRIBUTION',
   defaultValue: 'Map data © OpenStreetMap contributors',
@@ -40,7 +41,7 @@ class DestinationPickerDialog extends StatefulWidget {
 class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
   LatLng? _destination;
 
-  bool get _hasConfiguredTiles => _tileUrlTemplate.trim().isNotEmpty;
+  bool get _hasConfiguredTiles => _tileUrlTemplate.trim().isNotEmpty && _mapUserAgentPackage.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +67,7 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
                         children: [
                           TileLayer(
                             urlTemplate: _tileUrlTemplate,
-                            userAgentPackageName: 'com.tagtaksi.app',
+                            userAgentPackageName: _mapUserAgentPackage,
                           ),
                           MarkerLayer(
                             markers: [
