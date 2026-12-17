@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/tag_api_client.dart';
 import '../l10n/generated/app_localizations.dart';
+import '../notifications/push_notification_service.dart';
 
 abstract interface class AuthGateway {
   Future<String?> readAccessToken();
@@ -36,6 +37,8 @@ abstract interface class AuthGateway {
   });
   Future<List<Map<String, dynamic>>> notifications({int limit = 30});
   Future<void> markNotificationRead(String notificationId);
+  Future<void> registerPushToken({required String platform, required String token});
+  Future<void> revokePushToken(String token);
   Future<List<Map<String, dynamic>>> rideHistory({int limit = 30});
   Future<void> cancelRide(String rideId, {required String reason});
   Future<void> setDriverPresence({required bool online, String? vehicleId});
@@ -195,6 +198,13 @@ class TagApiAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<void> registerPushToken({required String platform, required String token}) =>
+      client.registerPushToken(platform: platform, token: token);
+
+  @override
+  Future<void> revokePushToken(String token) => client.revokePushToken(token);
+
+  @override
   Future<List<Map<String, dynamic>>> rideHistory({int limit = 30}) async {
     final response = await client.rideHistory(limit: limit);
     final rawRides = response['rides'];
@@ -238,7 +248,16 @@ class TagApiAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<void> clearSession() => tokenStore.clear();
+  Future<void> clearSession() async {
+    try {
+      final pushToken = await PushNotificationService.currentToken();
+      if (pushToken != null) await client.revokePushToken(pushToken);
+    } catch (_) {
+      // Session clearing must succeed even when push service is unavailable.
+    } finally {
+      await tokenStore.clear();
+    }
+  }
 }
 
 class AuthGate extends StatefulWidget {

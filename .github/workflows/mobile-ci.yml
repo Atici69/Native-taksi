@@ -84,6 +84,8 @@ jobs:
           background_modes = data.setdefault("UIBackgroundModes", [])
           if "location" not in background_modes:
               background_modes.append("location")
+          if "remote-notification" not in background_modes:
+              background_modes.append("remote-notification")
           with open(plist_path, "wb") as target:
               plistlib.dump(data, target)
           PY
@@ -109,8 +111,34 @@ jobs:
           modes = data.setdefault("UIBackgroundModes", [])
           if "location" not in modes:
               modes.append("location")
+          if "remote-notification" not in modes:
+              modes.append("remote-notification")
           with plist_path.open("wb") as target:
               plistlib.dump(data, target)
+          PY
+
+      - name: Configure Firebase Messaging platform minimums
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          for gradle in (Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")):
+              if gradle.exists():
+                  source = gradle.read_text()
+                  source = source.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+                  source = source.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+                  gradle.write_text(source)
+
+          project = Path("ios/Runner.xcodeproj/project.pbxproj")
+          if project.exists():
+              source = project.read_text()
+              source = re.sub(
+                  r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;",
+                  "IPHONEOS_DEPLOYMENT_TARGET = 15.0;",
+                  source,
+              )
+              project.write_text(source)
           PY
 
       - name: Install dependencies
@@ -158,6 +186,23 @@ jobs:
           if [ ! -d ios ]; then
             flutter create --platforms=ios --org com.tagtaksi --project-name tag_taksi --no-pub .
           fi
+
+      - name: Configure Firebase iOS deployment target
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          project = Path("ios/Runner.xcodeproj/project.pbxproj")
+          if project.exists():
+              source = project.read_text()
+              source = re.sub(
+                  r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;",
+                  "IPHONEOS_DEPLOYMENT_TARGET = 15.0;",
+                  source,
+              )
+              project.write_text(source)
+          PY
 
       - name: Install dependencies
         run: flutter pub get

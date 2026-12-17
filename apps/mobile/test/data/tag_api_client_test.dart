@@ -435,4 +435,46 @@ void main() {
       throwsArgumentError,
     );
   });
+
+
+  test('push token registration and revocation use authenticated endpoints', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response('', 204);
+      }),
+    );
+
+    await client.registerPushToken(platform: 'android', token: 'x' * 64);
+    await client.revokePushToken('x' * 64);
+
+    expect(requests[0].method, 'POST');
+    expect(requests[0].url.path, '/v1/me/push-token');
+    expect(jsonDecode(requests[0].body), {
+      'platform': 'android',
+      'token': 'x' * 64,
+    });
+    expect(requests[0].headers['authorization'], 'Bearer access-token');
+    expect(requests[1].method, 'DELETE');
+    expect(requests[1].url.path, '/v1/me/push-token');
+    expect(jsonDecode(requests[1].body), {'token': 'x' * 64});
+    client.close();
+  });
+
+  test('push token registration rejects unsupported platforms', () async {
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((_) async => http.Response('', 204)),
+    );
+    await expectLater(
+      client.registerPushToken(platform: 'web', token: 'x' * 64),
+      throwsArgumentError,
+    );
+    client.close();
+  });
+
 }
