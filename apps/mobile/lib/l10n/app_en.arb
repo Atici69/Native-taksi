@@ -34,5 +34,13 @@
   "historyPending": "Trip history will be available after backend integration.",
   "walletPending": "Wallet and payment module is coming next.",
   "sectionPending": "This section is scheduled for development.",
-  "language": "Language"
+  "language": "Language",
+  "findMyLocation": "Find my location",
+  "locationPermissionDenied": "Location permission was not granted. You can enable it in app settings.",
+  "locationServiceDisabled": "Device location services are disabled.",
+  "locationError": "Could not get location. Try again.",
+  "currentLocation": "Current location",
+  "locationDisclosure": "Location permission is needed to find nearby taxis and share your position during a trip. Your location is used only while the relevant feature is active.",
+  "cancel": "Cancel",
+  "continueAction": "Continue"
 }

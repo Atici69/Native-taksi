@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
 
 void main() {
@@ -280,47 +281,107 @@ class _DriverStatusCard extends StatelessWidget {
   }
 }
 
-class _MapPlaceholder extends StatelessWidget {
+class _MapPlaceholder extends StatefulWidget {
   const _MapPlaceholder();
+
+  @override
+  State<_MapPlaceholder> createState() => _MapPlaceholderState();
+}
+
+class _MapPlaceholderState extends State<_MapPlaceholder> {
+  final LocationService _locationService = LocationService(GeolocatorGateway());
+  DevicePosition? _position;
+  bool _loading = false;
+  String? _error;
+
+  Future<void> _locate() async {
+    final l10n = AppLocalizations.of(context)!;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.findMyLocation),
+        content: Text(l10n.locationDisclosure),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.continueAction),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final position = await _locationService.getCurrentPosition();
+      if (!mounted) return;
+      setState(() => _position = position);
+    } on LocationServiceException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message.contains('disabled')
+            ? l10n.locationServiceDisabled
+            : l10n.locationPermissionDenied;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = l10n.locationError);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Container(
-      height: 230,
+      constraints: const BoxConstraints(minHeight: 230),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFE9EEF2),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: const Color(0xFFDCE3E9)),
       ),
-      child: Stack(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Center(
-            child: Icon(Icons.map_outlined, size: 58, color: Color(0xFF8293A2)),
+          const Icon(Icons.map_outlined, size: 52, color: Color(0xFF8293A2)),
+          const SizedBox(height: 10),
+          Text(
+            l10n.mapPending,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: 14,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.location_searching, color: Color(0xFF142B45)),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.mapPending,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
+          if (_position != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${l10n.currentLocation}: ${_position!.latitude.toStringAsFixed(5)}, ${_position!.longitude.toStringAsFixed(5)}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _loading ? null : _locate,
+            icon: _loading
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            label: Text(l10n.findMyLocation),
           ),
         ],
       ),

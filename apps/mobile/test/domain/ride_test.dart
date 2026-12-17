@@ -33,7 +33,7 @@ void main() {
   });
 
   test('ride cannot complete with an unverified meter reading', () {
-    final ride = RideRecord(id: 'ride-3', status: RideStatus.inProgress);
+    const ride = RideRecord(id: 'ride-3', status: RideStatus.inProgress);
     final invalidFare = MeterFareSnapshot(
       amountMinor: 12500,
       currency: 'TRY',
