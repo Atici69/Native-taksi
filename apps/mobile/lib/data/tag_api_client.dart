@@ -66,6 +66,7 @@ class TagApiClient {
   final Uri _baseUri;
   final SessionTokenStore _tokenStore;
   final http.Client _client;
+  Future<void>? _refreshInFlight;
 
   static Uri _validateBaseUri(String value) {
     final uri = Uri.tryParse(value.trim());
@@ -92,18 +93,20 @@ class TagApiClient {
     Map<String, dynamic>? body,
     Map<String, String>? extraHeaders,
     bool authenticated = true,
+    bool retryOnUnauthorized = true,
   }) async {
     final headers = <String, String>{
       'accept': 'application/json',
       if (body != null) 'content-type': 'application/json',
       ...?extraHeaders,
     };
+    String? tokenUsed;
     if (authenticated) {
-      final token = await _tokenStore.readAccessToken();
-      if (token == null || token.isEmpty) {
+      tokenUsed = await _tokenStore.readAccessToken();
+      if (tokenUsed == null || tokenUsed.isEmpty) {
         throw const ApiException(401, 'session_required');
       }
-      headers['authorization'] = 'Bearer $token';
+      headers['authorization'] = 'Bearer $tokenUsed';
     }
 
     final request = http.Request(method, _uri(path))..headers.addAll(headers);
@@ -114,6 +117,24 @@ class TagApiClient {
         ? <String, dynamic>{}
         : _decodeObject(response.body);
 
+    if (response.statusCode == 401 && authenticated && retryOnUnauthorized) {
+      final latestToken = await _tokenStore.readAccessToken();
+      if (latestToken == null || latestToken.isEmpty) {
+        throw const ApiException(401, 'session_required');
+      }
+      if (latestToken == tokenUsed) {
+        await _refreshSessionSingleFlight();
+      }
+      return _request(
+        method,
+        path,
+        body: body,
+        extraHeaders: extraHeaders,
+        authenticated: authenticated,
+        retryOnUnauthorized: false,
+      );
+    }
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException(
         response.statusCode,
@@ -121,6 +142,19 @@ class TagApiClient {
       );
     }
     return decoded;
+  }
+
+  Future<void> _refreshSessionSingleFlight() {
+    final activeRefresh = _refreshInFlight;
+    if (activeRefresh != null) return activeRefresh;
+
+    final refresh = refreshSession();
+    _refreshInFlight = refresh;
+    return refresh.whenComplete(() {
+      if (identical(_refreshInFlight, refresh)) {
+        _refreshInFlight = null;
+      }
+    });
   }
 
   Map<String, dynamic> _decodeObject(String source) {
@@ -191,23 +225,28 @@ class TagApiClient {
     if (refresh == null || refresh.isEmpty) {
       throw const ApiException(401, 'refresh_session_required');
     }
-    final response = await _request(
-      'POST',
-      '/v1/auth/refresh',
-      body: {'refreshToken': refresh},
-      authenticated: false,
-    );
-    final tokens = response['tokens'];
-    if (tokens is! Map<String, dynamic>) {
-      throw const FormatException('Refresh response did not contain a tokens object.');
+    try {
+      final response = await _request(
+        'POST',
+        '/v1/auth/refresh',
+        body: {'refreshToken': refresh},
+        authenticated: false,
+      );
+      final tokens = response['tokens'];
+      if (tokens is! Map<String, dynamic>) {
+        throw const FormatException('Refresh response did not contain a tokens object.');
+      }
+      final access = tokens['accessToken']?.toString();
+      final nextRefresh = tokens['refreshToken']?.toString();
+      if (access == null || access.isEmpty ||
+          nextRefresh == null || nextRefresh.isEmpty) {
+        throw const FormatException('Refresh response did not contain valid rotated session tokens.');
+      }
+      await _tokenStore.writeTokens(accessToken: access, refreshToken: nextRefresh);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) await _tokenStore.clear();
+      rethrow;
     }
-    final access = tokens['accessToken']?.toString();
-    final nextRefresh = tokens['refreshToken']?.toString();
-    if (access == null || access.isEmpty ||
-        nextRefresh == null || nextRefresh.isEmpty) {
-      throw const FormatException('Refresh response did not contain valid rotated session tokens.');
-    }
-    await _tokenStore.writeTokens(accessToken: access, refreshToken: nextRefresh);
   }
 
   Future<void> logout() async {
