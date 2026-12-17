@@ -68,8 +68,8 @@ export function rankEligibleDrivers(
       !candidate.isOnline ||
       !candidate.driverApproved ||
       !candidate.vehicleApproved ||
+      !Number.isSafeInteger(candidate.walletBalanceMinor) ||
       candidate.walletBalanceMinor <= 0 ||
-      !Number.isFinite(candidate.walletBalanceMinor) ||
       !validCoordinates(candidate.location)) return [];
 
     const updatedAtMs = candidate.locationUpdatedAt.getTime();
