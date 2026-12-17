@@ -50,7 +50,7 @@ export class HttpSmsOtpProvider implements SmsOtpProvider {
 }
 
 export class UnavailableSmsOtpProvider implements SmsOtpProvider {
-  async sendOtp(): Promise<void> {
+  async sendOtp(_input: Parameters<SmsOtpProvider["sendOtp"]>[0]): Promise<void> {
     throw new OtpDeliveryError();
   }
 }
