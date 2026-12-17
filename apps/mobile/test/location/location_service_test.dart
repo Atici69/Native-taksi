@@ -73,7 +73,6 @@ void main() {
       throwsA(isA<LocationServiceException>()),
     );
   });
-}
 
   test('requires always permission before starting background tracking', () async {
     final gateway = FakeLocationGateway()
@@ -97,3 +96,4 @@ void main() {
     final position = await stream.first;
     expect(position.latitude, 41.0082);
   });
+}
