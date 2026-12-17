@@ -306,7 +306,8 @@ export async function registerProtectedRoutes(
       await dependencies.driverReviews.reviewVehicle({
         vehicleId: params.data.vehicleId,
         authenticatedReviewerId: user.userId,
-        ...parsed.data,
+        decision: parsed.data.decision,
+        ...(parsed.data.note !== undefined ? { note: parsed.data.note } : {}),
         now: new Date(),
       });
       return reply.code(204).send();
