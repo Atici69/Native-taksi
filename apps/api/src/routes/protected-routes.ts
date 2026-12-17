@@ -604,6 +604,14 @@ export async function registerProtectedRoutes(
     return marked ? reply.code(204).send() : reply.code(404).send({ error: "notification_not_found" });
   });
 
+  app.get("/v1/driver/offers", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const offers = await dependencies.rideDispatch.listActiveOffers(user.userId, new Date());
+    return { offers };
+  });
+
   app.get("/v1/rides", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
     if (!user) return;
