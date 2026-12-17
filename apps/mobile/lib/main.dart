@@ -363,6 +363,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       await _loadDriverWallet();
     }
     if (online && (_driverWalletBalanceMinor ?? 0) <= 0) {
+      if (!mounted) return;
       _showMessage(l10n.walletBalanceRequired);
       return;
     }
@@ -593,9 +594,7 @@ class _DriverStatusCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                l10n.walletBalance + ': ' + (walletBalanceMinor == null
-                    ? '—'
-                    : formatTryMinor(walletBalanceMinor!)),
+                '${l10n.walletBalance}: ${walletBalanceMinor == null ? '—' : formatTryMinor(walletBalanceMinor!)}',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
