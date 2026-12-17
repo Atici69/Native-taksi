@@ -7,7 +7,7 @@ const pool = config.DATABASE_URL
   ? new Pool({ connectionString: config.DATABASE_URL, max: 10, connectionTimeoutMillis: 5_000 })
   : undefined;
 
-const app = await buildApp({ config, pool });
+const app = await buildApp({ config, ...(pool ? { pool } : {}) });
 
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
