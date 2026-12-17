@@ -19,7 +19,7 @@ function serviceAccount(): string {
 }
 
 test("FCM provider exchanges a signed service-account assertion and sends localized data", async () => {
-  const requests: Array<{ url: string; init?: RequestInit }> = [];
+  const requests: Array<{ url: string; init: RequestInit | undefined }> = [];
   const provider = new FcmPushProvider(serviceAccount(), {
     now: () => 1_800_000_000_000,
     fetcher: async (input, init) => {
