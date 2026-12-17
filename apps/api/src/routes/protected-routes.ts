@@ -116,9 +116,6 @@ export async function registerProtectedRoutes(
   });
 
 
-  app: FastifyInstance,
-  dependencies: ProtectedRouteDependencies,
-): Promise<void> {
   app.post("/v1/rides", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
     if (!user) return;
