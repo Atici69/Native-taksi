@@ -68,5 +68,7 @@
   "driverBackgroundOffline": "تم تحويلك إلى وضع عدم الاتصال لأن التطبيق انتقل إلى الخلفية.",
   "walletBalance": "رصيد محفظة TAG",
   "walletBalanceRequired": "يلزم وجود رصيد موجب في محفظة TAG للاتصال. تواصل مع الوكيل المعتمد.",
-  "walletLoadFailed": "تعذر تحميل رصيد محفظة TAG."
+  "walletLoadFailed": "تعذر تحميل رصيد محفظة TAG.",
+  "walletMovements": "أحدث حركات المحفظة",
+  "noWalletMovements": "لا توجد حركات في المحفظة بعد."
 }
