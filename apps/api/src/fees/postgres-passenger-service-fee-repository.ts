@@ -1,5 +1,9 @@
-import type { Pool } from "pg";
-import type { PassengerServiceFeeSettings } from "./passenger-service-fee.js";
+import type { Pool, PoolClient } from "pg";
+import {
+  calculatePassengerServiceFee,
+  type PassengerServiceFeeSettings,
+  type PassengerServiceFeeSnapshot,
+} from "./passenger-service-fee.js";
 
 interface PassengerServiceFeeSettingsRow {
   enabled: boolean;
@@ -24,6 +28,36 @@ function mapSettings(row: PassengerServiceFeeSettingsRow): PassengerServiceFeeSe
     updatedBy: row.updated_by,
     updatedAt: row.updated_at,
     changeReason: row.change_reason,
+  };
+}
+
+interface PassengerServiceFeeSnapshotRow {
+  enabled: boolean;
+  config_version: number;
+  base_minor: string;
+  vat_rate_bps: number;
+  vat_minor: string;
+  total_minor: string;
+  currency: "TRY";
+  snapshot_at: Date;
+}
+
+function mapSnapshot(row: PassengerServiceFeeSnapshotRow): PassengerServiceFeeSnapshot & { snapshotAt: Date } {
+  const baseMinor = Number(row.base_minor);
+  const vatMinor = Number(row.vat_minor);
+  const totalMinor = Number(row.total_minor);
+  if (![baseMinor, vatMinor, totalMinor].every(Number.isSafeInteger)) {
+    throw new RangeError("Passenger service fee snapshot exceeds the supported monetary range.");
+  }
+  return {
+    enabled: row.enabled,
+    configVersion: row.config_version,
+    baseMinor,
+    vatRateBps: row.vat_rate_bps,
+    vatMinor,
+    totalMinor,
+    currency: row.currency,
+    snapshotAt: row.snapshot_at,
   };
 }
 
@@ -101,5 +135,52 @@ export class PostgresPassengerServiceFeeRepository {
     } finally {
       client.release();
     }
+  }
+
+  async createCompletedRideSnapshot(
+    client: PoolClient,
+    rideId: string,
+    now: Date,
+  ): Promise<PassengerServiceFeeSnapshot & { snapshotAt: Date }> {
+    if (!rideId.trim() || !Number.isFinite(now.getTime())) {
+      throw new TypeError("Passenger service fee snapshot command is invalid.");
+    }
+
+    const ride = await client.query<{ status: string }>(
+      "SELECT status::text FROM rides WHERE id = $1",
+      [rideId],
+    );
+    if (ride.rows[0]?.status !== "completed") {
+      throw new Error("Passenger service fee snapshot requires a completed ride.");
+    }
+
+    const settingsResult = await client.query<PassengerServiceFeeSettingsRow>(
+      "SELECT enabled, amount_minor::text, vat_rate_bps, version, updated_by::text, updated_at, change_reason FROM passenger_service_fee_settings WHERE singleton_id = 1 FOR SHARE",
+    );
+    const settingsRow = settingsResult.rows[0];
+    if (!settingsRow) throw new Error("Passenger service fee settings are not initialized.");
+    const snapshot = calculatePassengerServiceFee(mapSettings(settingsRow));
+
+    const inserted = await client.query<PassengerServiceFeeSnapshotRow>(
+      "INSERT INTO ride_passenger_service_fee_snapshots (ride_id, enabled, config_version, base_minor, vat_rate_bps, vat_minor, total_minor, currency, snapshot_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 'TRY', $8) ON CONFLICT (ride_id) DO NOTHING RETURNING enabled, config_version, base_minor::text, vat_rate_bps, vat_minor::text, total_minor::text, currency, snapshot_at",
+      [
+        rideId,
+        snapshot.enabled,
+        snapshot.configVersion,
+        snapshot.baseMinor,
+        snapshot.vatRateBps,
+        snapshot.vatMinor,
+        snapshot.totalMinor,
+        now,
+      ],
+    );
+    if (inserted.rows[0]) return mapSnapshot(inserted.rows[0]);
+
+    const existing = await client.query<PassengerServiceFeeSnapshotRow>(
+      "SELECT enabled, config_version, base_minor::text, vat_rate_bps, vat_minor::text, total_minor::text, currency, snapshot_at FROM ride_passenger_service_fee_snapshots WHERE ride_id = $1",
+      [rideId],
+    );
+    if (!existing.rows[0]) throw new Error("Passenger service fee snapshot could not be persisted.");
+    return mapSnapshot(existing.rows[0]);
   }
 }
