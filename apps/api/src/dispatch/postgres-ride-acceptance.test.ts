@@ -17,6 +17,7 @@ function makePool(options: {
   activeRide?: boolean;
   rideStatus?: string;
   update?: boolean;
+  offer?: boolean;
 } = {}) {
   const calls: Array<{ sql: string; params: unknown[] | undefined }> = [];
   const client = {
@@ -26,6 +27,9 @@ function makePool(options: {
         return options.eligible === false
           ? { rows: [], rowCount: 0 }
           : { rows: [{ vehicle_id: "vehicle-1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM ride_dispatch_offers WHERE ride_id")) {
+        return options.offer === false ? { rows: [], rowCount: 0 } : { rows: [{ vehicle_id: "vehicle-1" }], rowCount: 1 };
       }
       if (sql.includes("FROM ride_events")) {
         return options.event
@@ -76,6 +80,11 @@ test("ineligible driver and empty wallet cannot accept rides", async () => {
   await assert.rejects(new PostgresRideDispatchRepository(ineligible.pool).acceptRide(command), /not eligible/);
   const emptyWallet = makePool({ balance: "0" });
   await assert.rejects(new PostgresRideDispatchRepository(emptyWallet.pool).acceptRide(command), /balance must be positive/);
+});
+
+test("driver without an active dispatch offer cannot accept the ride", async () => {
+  const { pool } = makePool({ offer: false });
+  await assert.rejects(new PostgresRideDispatchRepository(pool).acceptRide(command), /no active offer/);
 });
 
 test("driver with an active ride cannot accept another", async () => {
