@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { calculatePassengerServiceFee } from "../fees/passenger-service-fee.js";
 
 export interface RideCoordinates {
   latitude: number;
@@ -85,12 +86,29 @@ export class PostgresRideRequestRepository {
       const active = await client.query("SELECT 1 FROM rides WHERE passenger_user_id = $1 AND status IN ('requested', 'accepted', 'driver_arrived', 'in_progress') LIMIT 1", [input.authenticatedPassengerId]);
       if (active.rowCount) throw new Error("Passenger already has an active ride request.");
 
+      const feeSettingsResult = await client.query<{
+        enabled: boolean;
+        amount_minor: string;
+        vat_rate_bps: number;
+        version: number;
+      }>(
+        "SELECT enabled, amount_minor::text, vat_rate_bps, version FROM passenger_service_fee_settings WHERE singleton_id = 1 FOR SHARE",
+      );
+      const feeSettings = feeSettingsResult.rows[0];
+      if (!feeSettings) throw new Error("Passenger service fee settings are not initialized.");
+      const feeSnapshot = calculatePassengerServiceFee({
+        enabled: feeSettings.enabled,
+        amountMinor: Number(feeSettings.amount_minor),
+        vatRateBps: feeSettings.vat_rate_bps,
+        version: feeSettings.version,
+      });
+
       const inserted = await client.query<{
         id: string;
         requested_at: Date;
         dispatch_expires_at: Date;
       }>(
-        "INSERT INTO rides (passenger_user_id, status, pickup_location, destination_location, requested_at, dispatch_expires_at, request_idempotency_key) VALUES ($1, 'requested', ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, CASE WHEN $4::boolean THEN ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography ELSE NULL END, $7, $8, $9) RETURNING id::text, requested_at, dispatch_expires_at",
+        "INSERT INTO rides (passenger_user_id, status, pickup_location, destination_location, requested_at, dispatch_expires_at, request_idempotency_key, passenger_service_fee_enabled_snapshot, passenger_service_fee_config_version, passenger_service_fee_base_minor, passenger_service_fee_vat_minor, passenger_service_fee_total_minor, passenger_service_fee_currency) VALUES ($1, 'requested', ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, CASE WHEN $4::boolean THEN ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography ELSE NULL END, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id::text, requested_at, dispatch_expires_at",
         [
           input.authenticatedPassengerId,
           input.pickup.longitude,
@@ -101,6 +119,12 @@ export class PostgresRideRequestRepository {
           input.now,
           dispatchExpiresAt,
           input.idempotencyKey,
+          feeSnapshot.enabled,
+          feeSnapshot.configVersion,
+          feeSnapshot.baseMinor,
+          feeSnapshot.vatMinor,
+          feeSnapshot.totalMinor,
+          feeSnapshot.currency,
         ],
       );
       const created = inserted.rows[0];
