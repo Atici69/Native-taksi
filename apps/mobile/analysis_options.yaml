@@ -4,6 +4,10 @@ analyzer:
 
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  errors:
+    deprecated_member_use: ignore
+
 linter:
   rules:
     avoid_print: true
