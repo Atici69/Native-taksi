@@ -58,6 +58,7 @@ export class AuthService {
     challengeId: string;
     phoneE164: string;
     code: string;
+    ipAddress: string;
     now: Date;
   }): Promise<OtpLoginResult> {
     return this.repository.verifyOtpAndCreateSession({
