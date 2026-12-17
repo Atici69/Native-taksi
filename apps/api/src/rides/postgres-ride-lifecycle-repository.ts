@@ -199,6 +199,22 @@ export class PostgresRideLifecycleRepository {
     );
     const row = result.rows[0];
     if (!row) return null;
+    let passengerServiceFee: RideSummary["passengerServiceFee"] = null;
+    if (row.passenger_service_fee_enabled === true) {
+      const baseMinor = Number(row.passenger_service_fee_base_minor);
+      const vatMinor = Number(row.passenger_service_fee_vat_minor);
+      const totalMinor = Number(row.passenger_service_fee_total_minor);
+      if (![baseMinor, vatMinor, totalMinor].every(Number.isSafeInteger)) {
+        throw new RangeError("Passenger service fee snapshot exceeds the supported monetary range.");
+      }
+      passengerServiceFee = {
+        baseMinor,
+        vatRateBps: row.passenger_service_fee_vat_rate_bps ?? 0,
+        vatMinor,
+        totalMinor,
+        currency: "TRY",
+      };
+    }
     return {
       rideId: row.id,
       status: row.status,
@@ -216,15 +232,7 @@ export class PostgresRideLifecycleRepository {
       completedAt: row.completed_at,
       meterFareMinor: row.meter_fare_minor === null ? null : Number(row.meter_fare_minor),
       meterFareCurrency: row.meter_fare_currency,
-      passengerServiceFee: row.passenger_service_fee_enabled === true
-        ? {
-            baseMinor: Number(row.passenger_service_fee_base_minor),
-            vatRateBps: row.passenger_service_fee_vat_rate_bps ?? 0,
-            vatMinor: Number(row.passenger_service_fee_vat_minor),
-            totalMinor: Number(row.passenger_service_fee_total_minor),
-            currency: "TRY",
-          }
-        : null,
+      passengerServiceFee,
     };
   }
 
