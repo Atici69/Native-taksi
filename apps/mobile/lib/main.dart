@@ -421,7 +421,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: Text(l10n.driverLocationConsentTitle),
-            content: Text(l10n.locationDisclosure),
+            content: Text(l10n.driverLocationBackgroundDisclosure),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
