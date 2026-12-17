@@ -55,6 +55,8 @@ class ApiException implements Exception {
 }
 
 class TagApiClient {
+  // Keep the public parameter name stable while retaining a private field.
+  // ignore: prefer_initializing_formals
   TagApiClient({
     required String baseUrl,
     required SessionTokenStore tokenStore,
