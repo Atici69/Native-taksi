@@ -39,6 +39,20 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
     connect: async () => client,
     query: async (sql: string) => {
       calls.push(sql);
+      if (sql.includes("SELECT id::text, plate_number")) {
+        return {
+          rows: [{
+            id: "vehicle-1",
+            plate_number: "34ABC123",
+            make: "Toyota",
+            model: "Corolla",
+            model_year: 2022,
+            approval_status: "approved",
+            is_active: true,
+          }],
+          rowCount: 1,
+        };
+      }
       if (sql.includes("SELECT id::text FROM driver_applications")) return { rows: [{ id: "application-1" }], rowCount: 1 };
       if (sql.includes("INSERT INTO driver_document_upload_intents")) return { rows: [], rowCount: 1 };
       return { rows: [{}], rowCount: 1 };
@@ -60,6 +74,20 @@ const storage: PrivateDocumentStorageProvider = {
     sizeBytes: 1024,
   }),
 };
+
+test("driver can list only their own vehicle details and approval state", async () => {
+  const { pool } = fakePool();
+  const vehicles = await new PostgresDriverOnboardingRepository(pool).listOwnVehicles("driver-1");
+  assert.deepEqual(vehicles, [{
+    vehicleId: "vehicle-1",
+    plateNumber: "34ABC123",
+    make: "Toyota",
+    model: "Corolla",
+    modelYear: 2022,
+    approvalStatus: "approved",
+    active: true,
+  }]);
+});
 
 test("driver can create application and driver role is granted for pending mode", async () => {
   const { pool, calls } = fakePool();
