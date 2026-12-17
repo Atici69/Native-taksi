@@ -137,6 +137,41 @@ void main() {
     client.close();
   });
 
+  test('API base URL rejects credentials, paths, queries and fragments', () {
+    const invalidUrls = [
+      'https://user:secret@api.tagtaksi.example',
+      'https://api.tagtaksi.example/private',
+      'https://api.tagtaksi.example?token=secret',
+      'https://api.tagtaksi.example#fragment',
+    ];
+
+    for (final url in invalidUrls) {
+      expect(
+        () => TagApiClient(
+          baseUrl: url,
+          tokenStore: FakeTokenStore(),
+          client: MockClient((request) async => http.Response('{}', 200)),
+        ),
+        throwsArgumentError,
+        reason: 'Expected API base URL to be rejected: $url',
+      );
+    }
+  });
+
+  test('API base URL allows only documented local HTTP origins', () {
+    for (final url in [
+      'http://localhost:8080',
+      'http://10.0.2.2:8080',
+    ]) {
+      final client = TagApiClient(
+        baseUrl: url,
+        tokenStore: FakeTokenStore(),
+        client: MockClient((request) async => http.Response('{}', 200)),
+      );
+      client.close();
+    }
+  });
+
   test('API base URL must use HTTPS outside local development', () {
     expect(
       () => TagApiClient(
