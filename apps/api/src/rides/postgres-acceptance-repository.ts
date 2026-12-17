@@ -7,11 +7,13 @@ export interface AcceptRideCommand {
   idempotencyKey: string;
 }
 
+export type RideStatus = "requested" | "accepted" | "driver_arrived" | "in_progress" | "completed" | "cancelled";
+
 export interface AcceptedRide {
   rideId: string;
   driverId: string;
   vehicleId: string;
-  status: "accepted";
+  status: RideStatus;
   acceptedAt: Date;
 }
 
@@ -37,14 +39,14 @@ export class PostgresRideAcceptanceRepository {
         if (data.driverId !== command.driverId || data.vehicleId !== command.vehicleId) {
           throw new Error("Idempotency key was already used for another ride acceptance.");
         }
-        const current = await client.query<{ id: string; driver_user_id: string; vehicle_id: string; accepted_at: Date }>(
-          "SELECT id::text, driver_user_id::text, vehicle_id::text, accepted_at FROM rides WHERE id = $1 AND status = 'accepted'",
+        const current = await client.query<{ id: string; driver_user_id: string; vehicle_id: string; accepted_at: Date; status: RideStatus }>(
+          "SELECT id::text, driver_user_id::text, vehicle_id::text, accepted_at, status FROM rides WHERE id = $1",
           [command.rideId],
         );
         const row = current.rows[0];
         if (!row) throw new Error("Previously accepted ride is no longer available.");
         await client.query("COMMIT");
-        return { rideId: row.id, driverId: row.driver_user_id, vehicleId: row.vehicle_id, status: "accepted", acceptedAt: row.accepted_at };
+        return { rideId: row.id, driverId: row.driver_user_id, vehicleId: row.vehicle_id, status: row.status, acceptedAt: row.accepted_at };
       }
 
       const eligible = await client.query(
