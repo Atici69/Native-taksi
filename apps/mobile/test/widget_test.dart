@@ -10,6 +10,8 @@ class FakeAuthGateway implements AuthGateway {
   final bool authenticated;
   String? receivedCode;
   String? receivedChallenge;
+  bool? lastOnline;
+  String? lastVehicleId;
 
   @override
   Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
@@ -49,7 +51,10 @@ class FakeAuthGateway implements AuthGateway {
   }];
 
   @override
-  Future<void> setDriverPresence({required bool online, String? vehicleId}) async {}
+  Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
+    lastOnline = online;
+    lastVehicleId = vehicleId;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listDriverVehicles() async => [{
@@ -95,6 +100,22 @@ void main() {
 
     expect(find.text('Passenger mode'), findsOneWidget);
     expect(find.text('Request a taxi'), findsNWidgets(2));
+  });
+
+  testWidgets('driver availability uses an approved vehicle and backend API', (tester) async {
+    final gateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(authGateway: gateway));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('34ABC123 • Toyota Corolla'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+
+    expect(gateway.lastOnline, isTrue);
+    expect(gateway.lastVehicleId, 'vehicle-1');
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
