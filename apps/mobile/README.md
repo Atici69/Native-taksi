@@ -50,3 +50,11 @@ flutter run
 - Yolcu, konum kullanım açıklamasını onayladıktan sonra cihazın güncel GPS koordinatı sunucuya gönderilir.
 - Çağrı, sunucu tarafında idempotency anahtarıyla oluşturulur; uygulama taksimetre ücreti hesaplamaz.
 - Bu ilk entegrasyon yalnızca alım konumunu gönderir. Varış noktası seçimi, canlı harita ve sürücü yaklaşma takibi ayrı geliştirme adımlarıdır.
+
+
+## Sürücü çevrim içi durumu ve konum
+
+- Sürücü çevrim içi olmadan önce konum paylaşım açıklamasını onaylar, onaylı aracını seçer ve güncel GPS konumunu sunucuya gönderir.
+- Çevrim içiyken ön planda 10 saniyede bir konum güncellenir.
+- Konum alınamazsa veya uygulama arka plana geçerse sürücü güvenli biçimde çevrim dışına alınır. Bu sürüm arka plan GPS hizmeti iddiasında bulunmaz.
+- Sunucu; araç onayı, aktif araç ve pozitif TAG Cüzdan bakiyesini ayrıca denetler.

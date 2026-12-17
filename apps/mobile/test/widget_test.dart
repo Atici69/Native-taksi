@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tag_taksi/auth/auth_gate.dart';
+import 'package:tag_taksi/location/location_service.dart';
 import 'package:tag_taksi/main.dart';
 
 class FakeAuthGateway implements AuthGateway {
@@ -10,18 +11,28 @@ class FakeAuthGateway implements AuthGateway {
   final bool authenticated;
   String? receivedCode;
   String? receivedChallenge;
+  bool? lastOnline;
+  String? lastVehicleId;
+  bool locationConsent = false;
+  double? lastLatitude;
+  double? lastLongitude;
 
   @override
   Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
+
   @override
   Future<String?> readRefreshToken() async => null;
+
   @override
   Future<void> refreshSession() async {}
+
   @override
   Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user'};
+
   @override
   Future<String> requestOtp(String phoneE164, {required String language}) async =>
       '00000000-0000-4000-8000-000000000001';
+
   @override
   Future<void> verifyOtp({
     required String challengeId,
@@ -31,6 +42,7 @@ class FakeAuthGateway implements AuthGateway {
     receivedChallenge = challengeId;
     receivedCode = code;
   }
+
   @override
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
@@ -38,7 +50,60 @@ class FakeAuthGateway implements AuthGateway {
   }) async => {'rideId': 'test-ride'};
 
   @override
+  Future<List<Map<String, dynamic>>> listDriverVehicles() async => [{
+    'vehicleId': 'vehicle-1',
+    'plateNumber': '34ABC123',
+    'make': 'Toyota',
+    'model': 'Corolla',
+    'modelYear': 2022,
+    'approvalStatus': 'approved',
+    'active': true,
+  }];
+
+  @override
+  Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
+    lastOnline = online;
+    lastVehicleId = vehicleId;
+  }
+
+  @override
+  Future<void> setLocationConsent(bool granted) async {
+    locationConsent = granted;
+  }
+
+  @override
+  Future<void> publishDriverLocation({
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+  }) async {
+    lastLatitude = latitude;
+    lastLongitude = longitude;
+  }
+
+  @override
   Future<void> clearSession() async {}
+}
+
+class FakeLocationGateway implements LocationGateway {
+  @override
+  Future<bool> isServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermissionState> checkPermission() async =>
+      LocationPermissionState.whileInUse;
+
+  @override
+  Future<LocationPermissionState> requestPermission() async =>
+      LocationPermissionState.whileInUse;
+
+  @override
+  Future<DevicePosition> getCurrentPosition() async => DevicePosition(
+        latitude: 41.0,
+        longitude: 29.0,
+        accuracyMeters: 5,
+        timestamp: DateTime.utc(2026, 12, 17),
+      );
 }
 
 void main() {
@@ -67,6 +132,33 @@ void main() {
 
     expect(find.text('Passenger mode'), findsOneWidget);
     expect(find.text('Request a taxi'), findsNWidgets(2));
+  });
+
+  testWidgets('driver availability uses an approved vehicle and backend API', (tester) async {
+    final gateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('34ABC123 • Toyota Corolla'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Sürücü konum paylaşımı'), findsOneWidget);
+    await tester.tap(find.text('Devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(gateway.lastOnline, isTrue);
+    expect(gateway.lastVehicleId, 'vehicle-1');
+    expect(gateway.locationConsent, isTrue);
+    expect(gateway.lastLatitude, 41.0);
+    expect(gateway.lastLongitude, 29.0);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {

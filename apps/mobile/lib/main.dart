@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'auth/auth_gate.dart';
 import 'data/tag_api_client.dart';
@@ -30,9 +32,10 @@ void main() {
 enum AppMode { passenger, driver }
 
 class TagTaksiApp extends StatefulWidget {
-  const TagTaksiApp({this.authGateway, super.key});
+  const TagTaksiApp({this.authGateway, this.locationGateway, super.key});
 
   final AuthGateway? authGateway;
+  final LocationGateway? locationGateway;
 
   @override
   State<TagTaksiApp> createState() => _TagTaksiAppState();
@@ -83,6 +86,7 @@ class _TagTaksiAppState extends State<TagTaksiApp> {
               onLocaleChanged: _changeLocale,
               authenticatedBuilder: (_) => ModeHomePage(
                 gateway: widget.authGateway!,
+                locationGateway: widget.locationGateway,
                 onLocaleChanged: _changeLocale,
               ),
             ),
@@ -94,23 +98,52 @@ class ModeHomePage extends StatefulWidget {
   const ModeHomePage({
     required this.gateway,
     required this.onLocaleChanged,
+    this.locationGateway,
     super.key,
   });
 
   final AuthGateway gateway;
+  final LocationGateway? locationGateway;
   final ValueChanged<Locale> onLocaleChanged;
 
   @override
   State<ModeHomePage> createState() => _ModeHomePageState();
 }
 
-class _ModeHomePageState extends State<ModeHomePage> {
-  final LocationService _locationService = LocationService(GeolocatorGateway());
+class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver {
+  late final LocationService _locationService;
+  Timer? _locationTimer;
+  bool _publishingLocation = false;
+  bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
   bool _requestingTaxi = false;
+  bool _loadingVehicles = false;
+  List<Map<String, dynamic>> _driverVehicles = [];
+  String? _selectedVehicleId;
 
   bool get _isDriver => _mode == AppMode.driver;
+
+  @override
+  void initState() {
+    super.initState();
+    _locationService = LocationService(widget.locationGateway ?? GeolocatorGateway());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _locationTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _driverOnline) {
+      _goOfflineForBackground();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,13 +216,22 @@ class _ModeHomePageState extends State<ModeHomePage> {
             const SizedBox(height: 20),
             _ModeSwitcher(
               mode: _mode,
-              onChanged: (mode) => setState(() => _mode = mode),
+              onChanged: (mode) {
+                setState(() => _mode = mode);
+                if (mode == AppMode.driver) _loadDriverVehicles();
+              },
             ),
             const SizedBox(height: 18),
             if (_isDriver) ...[
               _DriverStatusCard(
                 online: _driverOnline,
-                onChanged: (value) => setState(() => _driverOnline = value),
+                loadingVehicles: _loadingVehicles || _changingPresence,
+                vehicles: _driverVehicles
+                    .where((vehicle) => vehicle['approvalStatus'] == 'approved')
+                    .toList(growable: false),
+                selectedVehicleId: _selectedVehicleId,
+                onVehicleChanged: (value) => setState(() => _selectedVehicleId = value),
+                onChanged: _changeDriverPresence,
               ),
               const SizedBox(height: 16),
             ],
@@ -242,6 +284,151 @@ class _ModeHomePageState extends State<ModeHomePage> {
         },
       ),
     );
+  }
+
+  Future<void> _loadDriverVehicles() async {
+    if (_loadingVehicles) return;
+    setState(() => _loadingVehicles = true);
+    try {
+      final vehicles = await widget.gateway.listDriverVehicles();
+      if (!mounted) return;
+      final approved = vehicles.where((vehicle) => vehicle['approvalStatus'] == 'approved').toList();
+      String? selected;
+      for (final vehicle in approved) {
+        if (vehicle['active'] == true) {
+          selected = vehicle['vehicleId']?.toString();
+          break;
+        }
+      }
+      selected ??= approved.isNotEmpty ? approved.first['vehicleId']?.toString() : null;
+      setState(() {
+        _driverVehicles = vehicles;
+        _selectedVehicleId = selected;
+      });
+    } on ApiException {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.driverVehiclesFailed);
+    } catch (_) {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.driverVehiclesFailed);
+    } finally {
+      if (mounted) setState(() => _loadingVehicles = false);
+    }
+  }
+
+  Future<void> _changeDriverPresence(bool online) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_changingPresence) return;
+    if (online && _selectedVehicleId == null) {
+      _showMessage(l10n.vehicleApprovalRequired);
+      return;
+    }
+
+    setState(() => _changingPresence = true);
+    try {
+      if (online) {
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.driverLocationConsentTitle),
+            content: Text(l10n.locationDisclosure),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.continueAction),
+              ),
+            ],
+          ),
+        );
+        if (accepted != true || !mounted) return;
+
+        final position = await _locationService.getCurrentPosition();
+        await widget.gateway.setLocationConsent(true);
+        await widget.gateway.publishDriverLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyMeters: position.accuracyMeters,
+        );
+        await widget.gateway.setDriverPresence(
+          online: true,
+          vehicleId: _selectedVehicleId,
+        );
+        if (!mounted) return;
+        setState(() => _driverOnline = true);
+        _locationTimer?.cancel();
+        _locationTimer = Timer.periodic(
+          const Duration(seconds: 10),
+          (_) => _publishDriverLocation(),
+        );
+        _showMessage(l10n.driverOnline);
+      } else {
+        _locationTimer?.cancel();
+        _locationTimer = null;
+        await widget.gateway.setDriverPresence(online: false);
+        if (!mounted) return;
+        setState(() => _driverOnline = false);
+        _showMessage(l10n.driverOffline);
+      }
+    } on LocationServiceException catch (error) {
+      if (mounted) {
+        _showMessage(error.message.contains('disabled')
+            ? l10n.locationServiceDisabled
+            : l10n.locationPermissionDenied);
+      }
+    } on ApiException {
+      if (mounted) _showMessage(l10n.driverAvailabilityFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.driverAvailabilityFailed);
+    } finally {
+      if (mounted) setState(() => _changingPresence = false);
+    }
+  }
+
+  Future<void> _publishDriverLocation() async {
+    if (!_driverOnline || _publishingLocation) return;
+    _publishingLocation = true;
+    try {
+      final position = await _locationService.getCurrentPosition();
+      await widget.gateway.publishDriverLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracyMeters: position.accuracyMeters,
+      );
+    } catch (_) {
+      await _goOfflineForLocationFailure();
+    } finally {
+      _publishingLocation = false;
+    }
+  }
+
+  Future<void> _goOfflineForLocationFailure() async {
+    _locationTimer?.cancel();
+    _locationTimer = null;
+    try {
+      await widget.gateway.setDriverPresence(online: false);
+    } catch (_) {
+      // The server-side location lease expires independently if offline cannot be sent.
+    }
+    if (mounted) {
+      setState(() => _driverOnline = false);
+      _showMessage(AppLocalizations.of(context)!.driverLocationLost);
+    }
+  }
+
+  Future<void> _goOfflineForBackground() async {
+    _locationTimer?.cancel();
+    _locationTimer = null;
+    try {
+      await widget.gateway.setDriverPresence(online: false);
+    } catch (_) {
+      // The server-side location lease expires independently if offline cannot be sent.
+    }
+    if (mounted) {
+      setState(() => _driverOnline = false);
+      _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
+    }
   }
 
   Future<void> _requestTaxi() async {
@@ -329,9 +516,20 @@ class _ModeSwitcher extends StatelessWidget {
 }
 
 class _DriverStatusCard extends StatelessWidget {
-  const _DriverStatusCard({required this.online, required this.onChanged});
+  const _DriverStatusCard({
+    required this.online,
+    required this.loadingVehicles,
+    required this.vehicles,
+    required this.selectedVehicleId,
+    required this.onVehicleChanged,
+    required this.onChanged,
+  });
 
   final bool online;
+  final bool loadingVehicles;
+  final List<Map<String, dynamic>> vehicles;
+  final String? selectedVehicleId;
+  final ValueChanged<String?> onVehicleChanged;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -340,28 +538,62 @@ class _DriverStatusCard extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              online ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: online ? Colors.green : Colors.grey,
-              size: 30,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    online ? l10n.online : l10n.offline,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            Row(
+              children: [
+                Icon(
+                  online ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  color: online ? Colors.green : Colors.grey,
+                  size: 30,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        online ? l10n.online : l10n.offline,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(l10n.readyForTrips),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(l10n.readyForTrips),
-                ],
-              ),
+                ),
+                Switch(value: online, onChanged: loadingVehicles ? null : onChanged),
+              ],
             ),
-            Switch(value: online, onChanged: onChanged),
+            if (loadingVehicles) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+            ],
+            if (vehicles.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: selectedVehicleId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: l10n.vehicleSelection,
+                  border: const OutlineInputBorder(),
+                ),
+                items: vehicles.map((vehicle) {
+                  final id = vehicle['vehicleId']?.toString() ?? '';
+                  final plate = vehicle['plateNumber']?.toString() ?? '';
+                  final make = vehicle['make']?.toString() ?? '';
+                  final model = vehicle['model']?.toString() ?? '';
+                  return DropdownMenuItem<String>(
+                    value: id,
+                    child: Text('$plate • $make $model'),
+                  );
+                }).toList(growable: false),
+                onChanged: online || loadingVehicles ? null : onVehicleChanged,
+              ),
+            ] else if (!loadingVehicles) ...[
+              const SizedBox(height: 12),
+              Text(l10n.vehicleApprovalRequired),
+            ],
           ],
         ),
       ),
