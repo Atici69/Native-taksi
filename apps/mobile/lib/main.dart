@@ -939,11 +939,13 @@ class _DriverActiveRideCard extends StatelessWidget {
     required this.status,
     required this.onArrived,
     required this.onStart,
+    required this.onChat,
   });
 
   final String status;
   final VoidCallback onArrived;
   final VoidCallback onStart;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -968,6 +970,12 @@ class _DriverActiveRideCard extends StatelessWidget {
               FilledButton(onPressed: onStart, child: Text(l10n.startRide))
             else if (status == 'in_progress')
               Text(l10n.meterCompletionPending),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onChat,
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: Text(l10n.rideChat),
+            ),
           ],
         ),
       ),
@@ -980,11 +988,13 @@ class _PassengerRideStatusCard extends StatelessWidget {
     required this.status,
     required this.onRefresh,
     required this.onCancel,
+    required this.onChat,
   });
 
   final String status;
   final VoidCallback onRefresh;
   final VoidCallback onCancel;
+  final VoidCallback onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -1020,6 +1030,12 @@ class _PassengerRideStatusCard extends StatelessWidget {
                   TextButton(
                     onPressed: onCancel,
                     child: Text(l10n.cancelRideRequest),
+                  ),
+                if (status == 'accepted' || status == 'driver_arrived' || status == 'in_progress')
+                  TextButton.icon(
+                    onPressed: onChat,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: Text(l10n.rideChat),
                   ),
               ],
             ),
