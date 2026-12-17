@@ -147,10 +147,12 @@ void main() {
 
     expect(find.text('34ABC123 • Toyota Corolla'), findsOneWidget);
     await tester.tap(find.byType(Switch));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Sürücü konum paylaşımı'), findsOneWidget);
     await tester.tap(find.text('Devam et'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(gateway.lastOnline, isTrue);
     expect(gateway.lastVehicleId, 'vehicle-1');
