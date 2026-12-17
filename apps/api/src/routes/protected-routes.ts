@@ -224,7 +224,7 @@ export async function registerProtectedRoutes(
     const campaigns = await Promise.all(roles.map((audienceRole) =>
       dependencies.campaigns.listActiveCampaigns({
         authenticatedUserId: user.userId,
-        audienceRole,
+        audienceRoles,
         now: new Date(),
       }),
     ));
@@ -237,8 +237,10 @@ export async function registerProtectedRoutes(
     if (!user) return;
     const params = z.object({ campaignId: z.string().uuid() }).safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: "invalid_request" });
-    const audienceRole = hasRole(user, "driver") ? "driver" : hasRole(user, "passenger") ? "passenger" : null;
-    if (!audienceRole) return reply.code(403).send({ error: "forbidden" });
+    const audienceRoles: Array<"passenger" | "driver"> = [];
+    if (hasRole(user, "passenger")) audienceRoles.push("passenger");
+    if (hasRole(user, "driver")) audienceRoles.push("driver");
+    if (audienceRoles.length === 0) return reply.code(403).send({ error: "forbidden" });
     try {
       const result = await dependencies.campaigns.claimCampaign({
         campaignId: params.data.campaignId,
