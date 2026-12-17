@@ -10,6 +10,7 @@ import type { PostgresWalletAccountProvisioningRepository } from "../wallet/post
 import type { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
 import type { PostgresTariffRepository } from "../tariff/postgres-tariff-repository.js";
 import type { PostgresRideMessagingRepository } from "../messaging/postgres-ride-messaging-repository.js";
+import type { PostgresDriverOnboardingRepository } from "../identity/driver-onboarding.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -49,6 +50,14 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     } as unknown as PostgresRideRequestRepository,
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
+    driverOnboarding: {
+      createOrGetApplication: async () => ({ applicationId: "application-1", status: "draft" }),
+      submitApplication: async () => undefined,
+      createVehicle: async () => "vehicle-1",
+      activateOwnVehicle: async () => undefined,
+      createDocumentUploadIntent: async () => ({ objectKey: "key", uploadUrl: "https://storage.example/upload", expiresAt: new Date() }),
+      finalizeDocumentUpload: async () => "document-1",
+    } as unknown as PostgresDriverOnboardingRepository,
     messaging: {
       getMessages: async () => [],
       sendMessage: async (input: unknown) => ({ id: "message-1", rideId: "ride-1", senderUserId: "passenger-user-1", recipientUserId: "driver-1", originalBody: "Hello", displayedBody: "Hello", sourceLanguage: "en", targetLanguage: "en", translationStatus: "ready", createdAt: new Date() }),
