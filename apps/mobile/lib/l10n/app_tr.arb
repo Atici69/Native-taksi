@@ -34,5 +34,10 @@
   "historyPending": "Yolculuk geçmişi backend bağlantısıyla açılacak.",
   "walletPending": "Cüzdan ve ödeme modülü sonraki aşamada.",
   "sectionPending": "Bu bölüm geliştirme sırasına alındı.",
-  "language": "Dil"
+  "language": "Dil",
+  "findMyLocation": "Konumumu bul",
+  "locationPermissionDenied": "Konum izni verilmedi. Uygulama ayarlarından izin verebilirsin.",
+  "locationServiceDisabled": "Cihazın konum servisi kapalı.",
+  "locationError": "Konum alınamadı. Tekrar dene.",
+  "currentLocation": "Mevcut konum"
 }
