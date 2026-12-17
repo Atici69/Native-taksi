@@ -131,5 +131,11 @@
   "invalidVatRate": "VAT rate must be between 0 and 100.",
   "reasonRequired": "A reason for the change is required.",
   "serviceFeeVatRequired": "A positive VAT rate is required before enabling the service fee.",
-  "feeCollectionNotConfigured": "This switch controls fee calculation and ride records only. Card, cash and TAG Wallet collection are not connected to this screen."
+  "feeCollectionNotConfigured": "This switch controls fee calculation and ride records only. Card, cash and TAG Wallet collection are not connected to this screen.",
+  "notificationCenter": "Notifications",
+  "noNotifications": "You have no notifications yet.",
+  "notificationsLoadFailed": "Notifications could not be loaded.",
+  "notificationReadFailed": "Notification could not be marked as read.",
+  "markNotificationRead": "Mark read",
+  "newRideRequestNotification": "New taxi request"
 }
