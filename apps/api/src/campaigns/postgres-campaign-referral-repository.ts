@@ -62,6 +62,7 @@ export class PostgresCampaignReferralRepository {
       now,
       sql: "UPDATE campaigns SET status = 'approved', approved_by = $2, approved_at = $3 WHERE id = $1 AND status = 'draft'",
       eventType: "campaign.approved",
+      parameters: [campaignId, authenticatedOperationsId, now],
     });
   }
 
@@ -70,8 +71,9 @@ export class PostgresCampaignReferralRepository {
       campaignId,
       authenticatedOperationsId,
       now,
-      sql: "UPDATE campaigns SET status = 'active', published_at = $3 WHERE id = $1 AND status = 'approved' AND ends_at > $3",
+      sql: "UPDATE campaigns SET status = 'active', published_at = $2 WHERE id = $1 AND status = 'approved' AND ends_at > $2",
       eventType: "campaign.published",
+      parameters: [campaignId, now],
     });
   }
 
@@ -82,6 +84,7 @@ export class PostgresCampaignReferralRepository {
       now,
       sql: "UPDATE campaigns SET status = 'paused' WHERE id = $1 AND status = 'active'",
       eventType: "campaign.paused",
+      parameters: [campaignId],
     });
   }
 
@@ -254,6 +257,7 @@ export class PostgresCampaignReferralRepository {
     now: Date;
     sql: string;
     eventType: string;
+    parameters: unknown[];
   }): Promise<void> {
     if (!input.campaignId.trim() || !input.authenticatedOperationsId.trim() ||
       !Number.isFinite(input.now.getTime())) throw new TypeError("Campaign transition is invalid.");
@@ -265,7 +269,7 @@ export class PostgresCampaignReferralRepository {
         [input.authenticatedOperationsId],
       );
       if (actor.rowCount !== 1) throw new Error("Forbidden: campaign administration requires operations permission.");
-      const updated = await client.query(input.sql, [input.campaignId, input.authenticatedOperationsId, input.now]);
+      const updated = await client.query(input.sql, input.parameters);
       if (updated.rowCount !== 1) throw new Error("Campaign transition is not valid for the current status.");
       await client.query(
         "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1, $2, 'campaign', $3, '{}'::jsonb, $4)",
