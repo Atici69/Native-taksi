@@ -17,6 +17,8 @@ abstract interface class AuthGateway {
     required double pickupLatitude,
     required double pickupLongitude,
   });
+  Future<List<Map<String, dynamic>>> listDriverVehicles();
+  Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> clearSession();
 }
 
@@ -66,6 +68,15 @@ class TagApiAuthGateway implements AuthGateway {
         pickupLatitude: pickupLatitude,
         pickupLongitude: pickupLongitude,
       );
+
+  @override
+  Future<List<Map<String, dynamic>>> listDriverVehicles() =>
+      client.listDriverVehicles();
+
+  @override
+  Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
+    await client.setDriverPresence(online: online, vehicleId: vehicleId);
+  }
 
   @override
   Future<void> clearSession() => tokenStore.clear();
