@@ -503,5 +503,25 @@ class TagApiClient {
         extraHeaders: {'idempotency-key': idempotencyKey ?? newIdempotencyKey()},
       );
 
+  Future<Map<String, dynamic>> passengerServiceFeeSettings() =>
+      _request('GET', '/v1/admin/passenger-service-fee');
+
+  Future<Map<String, dynamic>> updatePassengerServiceFeeSettings({
+    required bool enabled,
+    required int amountMinor,
+    required int vatRateBps,
+    required String reason,
+  }) =>
+      _request(
+        'PATCH',
+        '/v1/admin/passenger-service-fee',
+        body: {
+          'enabled': enabled,
+          'amountMinor': amountMinor,
+          'vatRateBps': vatRateBps,
+          'reason': reason,
+        },
+      );
+
   void close() => _client.close();
 }
