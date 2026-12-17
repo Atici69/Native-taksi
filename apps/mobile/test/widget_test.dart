@@ -70,9 +70,22 @@ class FakeAuthGateway implements AuthGateway {
     'estimatedFareMinor': 12345,
   }];
 
+  String? arrivedRideId;
+  String? startedRideId;
+
   @override
   Future<void> acceptRide(String rideId) async {
     acceptedRideId = rideId;
+  }
+
+  @override
+  Future<void> markDriverArrived(String rideId) async {
+    arrivedRideId = rideId;
+  }
+
+  @override
+  Future<void> startRide(String rideId) async {
+    startedRideId = rideId;
   }
 
   @override
