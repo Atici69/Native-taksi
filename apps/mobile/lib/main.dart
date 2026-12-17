@@ -113,7 +113,11 @@ class ModeHomePage extends StatefulWidget {
 class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver {
   late final LocationService _locationService;
   Timer? _locationTimer;
+  Timer? _offersTimer;
   bool _publishingLocation = false;
+  bool _loadingOffers = false;
+  bool _acceptingRide = false;
+  List<Map<String, dynamic>> _driverOffers = [];
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
@@ -134,6 +138,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   @override
   void dispose() {
     _locationTimer?.cancel();
+    _offersTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -234,18 +239,19 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                 onChanged: _changeDriverPresence,
               ),
               const SizedBox(height: 16),
+              _DriverOffersSection(
+                offers: _driverOffers,
+                loading: _loadingOffers,
+                accepting: _acceptingRide,
+                online: _driverOnline,
+                onRefresh: _loadDriverOffers,
+                onAccept: _acceptRide,
+              ),
+              const SizedBox(height: 16),
             ],
             const _MapPlaceholder(),
             const SizedBox(height: 16),
-            if (_isDriver)
-              _ActionCard(
-                icon: Icons.local_taxi_outlined,
-                title: l10n.incomingTrips,
-                subtitle: l10n.incomingTripsSubtitle,
-                action: l10n.viewRequests,
-                onTap: () => _showMessage(l10n.dispatchPending),
-              )
-            else
+            if (!_isDriver)
               _ActionCard(
                 icon: Icons.local_taxi,
                 title: l10n.callTaxi,
@@ -362,13 +368,24 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           const Duration(seconds: 10),
           (_) => _publishDriverLocation(),
         );
+        _loadDriverOffers();
+        _offersTimer?.cancel();
+        _offersTimer = Timer.periodic(
+          const Duration(seconds: 5),
+          (_) => _loadDriverOffers(showError: false),
+        );
         _showMessage(l10n.driverOnline);
       } else {
         _locationTimer?.cancel();
         _locationTimer = null;
+        _offersTimer?.cancel();
+        _offersTimer = null;
         await widget.gateway.setDriverPresence(online: false);
         if (!mounted) return;
-        setState(() => _driverOnline = false);
+        setState(() {
+          _driverOnline = false;
+          _driverOffers = [];
+        });
         _showMessage(l10n.driverOffline);
       }
     } on LocationServiceException catch (error) {
@@ -383,6 +400,46 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       if (mounted) _showMessage(l10n.driverAvailabilityFailed);
     } finally {
       if (mounted) setState(() => _changingPresence = false);
+    }
+  }
+
+  Future<void> _loadDriverOffers({bool showError = true}) async {
+    if (!_driverOnline || _loadingOffers || _acceptingRide) return;
+    setState(() => _loadingOffers = true);
+    try {
+      final offers = await widget.gateway.driverOffers();
+      if (mounted && !_acceptingRide && _driverOnline) {
+        setState(() => _driverOffers = offers);
+      }
+    } on ApiException {
+      if (mounted && showError) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
+    } catch (_) {
+      if (mounted && showError) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
+    } finally {
+      if (mounted) setState(() => _loadingOffers = false);
+    }
+  }
+
+  Future<void> _acceptRide(String rideId) async {
+    if (_acceptingRide) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _acceptingRide = true);
+    try {
+      await widget.gateway.acceptRide(rideId);
+      if (!mounted) return;
+      setState(() {
+        _driverOffers = [];
+        _acceptingRide = false;
+      });
+      _offersTimer?.cancel();
+      _offersTimer = null;
+      _showMessage(l10n.rideAccepted);
+    } on ApiException {
+      if (mounted) _showMessage(l10n.rideAcceptFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.rideAcceptFailed);
+    } finally {
+      if (mounted) setState(() => _acceptingRide = false);
     }
   }
 
@@ -406,13 +463,18 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   Future<void> _goOfflineForLocationFailure() async {
     _locationTimer?.cancel();
     _locationTimer = null;
+    _offersTimer?.cancel();
+    _offersTimer = null;
     try {
       await widget.gateway.setDriverPresence(online: false);
     } catch (_) {
       // The server-side location lease expires independently if offline cannot be sent.
     }
     if (mounted) {
-      setState(() => _driverOnline = false);
+      setState(() {
+        _driverOnline = false;
+        _driverOffers = [];
+      });
       _showMessage(AppLocalizations.of(context)!.driverLocationLost);
     }
   }
@@ -420,13 +482,18 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   Future<void> _goOfflineForBackground() async {
     _locationTimer?.cancel();
     _locationTimer = null;
+    _offersTimer?.cancel();
+    _offersTimer = null;
     try {
       await widget.gateway.setDriverPresence(online: false);
     } catch (_) {
       // The server-side location lease expires independently if offline cannot be sent.
     }
     if (mounted) {
-      setState(() => _driverOnline = false);
+      setState(() {
+        _driverOnline = false;
+        _driverOffers = [];
+      });
       _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
     }
   }
@@ -594,6 +661,98 @@ class _DriverStatusCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(l10n.vehicleApprovalRequired),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DriverOffersSection extends StatelessWidget {
+  const _DriverOffersSection({
+    required this.offers,
+    required this.loading,
+    required this.accepting,
+    required this.online,
+    required this.onRefresh,
+    required this.onAccept,
+  });
+
+  final List<Map<String, dynamic>> offers;
+  final bool loading;
+  final bool accepting;
+  final bool online;
+  final VoidCallback onRefresh;
+  final ValueChanged<String> onAccept;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.incomingTrips,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.refreshOffers,
+                  onPressed: loading || !online ? null : onRefresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            if (!online)
+              Text(l10n.goOnlineForOffers)
+            else if (loading && offers.isEmpty)
+              const Center(child: CircularProgressIndicator())
+            else if (offers.isEmpty)
+              Text(l10n.noRideOffers)
+            else
+              ...offers.map((offer) {
+                final rideId = offer['rideId']?.toString() ?? '';
+                final distance = (offer['distanceMeters'] as num?)?.round();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7F8FA),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.local_taxi_outlined, color: Color(0xFF142B45)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.rideOfferTitle,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 3),
+                              Text('${l10n.pickupDistance}: ${distance ?? '—'} m'),
+                            ],
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: accepting || rideId.isEmpty ? null : () => onAccept(rideId),
+                          child: Text(l10n.acceptRide),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
           ],
         ),
       ),

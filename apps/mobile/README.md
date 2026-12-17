@@ -58,3 +58,10 @@ flutter run
 - Çevrim içiyken ön planda 10 saniyede bir konum güncellenir.
 - Konum alınamazsa veya uygulama arka plana geçerse sürücü güvenli biçimde çevrim dışına alınır. Bu sürüm arka plan GPS hizmeti iddiasında bulunmaz.
 - Sunucu; araç onayı, aktif araç ve pozitif TAG Cüzdan bakiyesini ayrıca denetler.
+
+
+## Sürücü yolculuk teklifleri
+
+- Sürücü çevrim içiyken aktif teklifler sunucudan 5 saniyede bir yenilenir; sürücü ayrıca elle yenileyebilir.
+- Teklifte alım noktasına uzaklık gösterilir. Uygulama teklif ekranında tahmini tutarı taksimetre ücreti gibi sunmaz.
+- Kabul işlemi backend'e idempotency anahtarıyla gönderilir; kabulü sunucu onaylamadan uygulama başarılı göstermez.

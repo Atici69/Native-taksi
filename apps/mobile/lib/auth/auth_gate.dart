@@ -18,6 +18,8 @@ abstract interface class AuthGateway {
     required double pickupLongitude,
   });
   Future<List<Map<String, dynamic>>> listDriverVehicles();
+  Future<List<Map<String, dynamic>>> driverOffers();
+  Future<void> acceptRide(String rideId);
   Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> setLocationConsent(bool granted);
   Future<void> publishDriverLocation({
@@ -78,6 +80,26 @@ class TagApiAuthGateway implements AuthGateway {
   @override
   Future<List<Map<String, dynamic>>> listDriverVehicles() =>
       client.listDriverVehicles();
+
+  @override
+  Future<List<Map<String, dynamic>>> driverOffers() async {
+    final response = await client.driverOffers();
+    final rawOffers = response['offers'];
+    if (rawOffers is! List) {
+      throw const FormatException('Driver offers response did not contain an offers list.');
+    }
+    return rawOffers.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Driver offers response contains an invalid item.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
+  }
+
+  @override
+  Future<void> acceptRide(String rideId) async {
+    await client.acceptRide(rideId);
+  }
 
   @override
   Future<void> setDriverPresence({required bool online, String? vehicleId}) async {

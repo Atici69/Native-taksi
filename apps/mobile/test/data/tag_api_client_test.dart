@@ -197,6 +197,58 @@ void main() {
     client.close();
   });
 
+  test('driver offers are loaded and ride acceptance carries idempotency key', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(jsonEncode({
+            'offers': [{
+              'rideId': 'ride-1',
+              'distanceMeters': 450,
+              'pickup': {'latitude': 41.0, 'longitude': 29.0},
+              'destination': null,
+              'estimatedFareMinor': 12345,
+            }],
+          }), 200);
+        }
+        return http.Response(jsonEncode({'rideId': 'ride-1', 'status': 'accepted'}), 200);
+      }),
+    );
+
+    final offers = await client.driverOffers();
+    await client.acceptRide('ride-1', idempotencyKey: 'accept-ride-1');
+
+    expect(offers['offers'], isA<List<dynamic>>());
+    expect(requests.last.url.path, '/v1/rides/ride-1/accept');
+    expect(requests.last.headers['idempotency-key'], 'accept-ride-1');
+    client.close();
+  });
+
+  test('driver arrival and ride start call the lifecycle endpoints', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(jsonEncode({'rideId': 'ride-1', 'status': 'updated'}), 200);
+      }),
+    );
+
+    await client.markDriverArrived('ride-1', idempotencyKey: 'arrive-1');
+    await client.startRide('ride-1', idempotencyKey: 'start-1');
+
+    expect(requests[0].url.path, '/v1/rides/ride-1/arrived');
+    expect(requests[0].headers['idempotency-key'], 'arrive-1');
+    expect(requests[1].url.path, '/v1/rides/ride-1/start');
+    expect(requests[1].headers['idempotency-key'], 'start-1');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
