@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import type { Pool, PoolClient } from "pg";
 import type { MeterEvidenceVerifier, MeterReadingEnvelope } from "./lifecycle.js";
@@ -143,18 +144,7 @@ test("manual fare amount and future meter timestamp are rejected", async () => {
 });
 
 test("exact meter completion retry returns the original completed result without duplicate writes", async () => {
-  const { pool, calls } = fakePool({
-    rideStatus: "completed",
-    replayEvidence: {
-      amount_minor: String(reading.amountMinor),
-      captured_at: reading.capturedAt,
-      signed_payload_sha256: "e1c7f8f5f5d0c8f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70819",
-      provider_id: "approved_meter_vendor",
-      external_device_id: reading.deviceId,
-      transaction_reference: reading.transactionReference,
-    },
-  });
-  const expectedHash = (await import("node:crypto")).createHash("sha256").update(reading.signedPayload).digest("hex");
+  const expectedHash = createHash("sha256").update(reading.signedPayload).digest("hex");
   const replayPool = fakePool({
     rideStatus: "completed",
     replayEvidence: {
@@ -177,8 +167,6 @@ test("exact meter completion retry returns the original completed result without
   assert.equal(result.status, "completed");
   assert.equal(replayPool.calls.some((call) => call.sql.startsWith("INSERT INTO meter_transactions")), false);
   assert.ok(replayPool.calls.some((call) => call.sql === "COMMIT"));
-  void pool;
-  void calls;
 });
 
 test("completed ride rejects a retry with changed meter evidence", async () => {
