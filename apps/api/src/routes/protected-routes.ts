@@ -134,7 +134,8 @@ export async function registerProtectedRoutes(
         idempotencyKey: key,
         now: new Date(),
       });
-      return reply.code(result.replayed ? 200 : 201).send(result);
+      const offersCreated = await dependencies.rideDispatch.createOffersForRide(result.rideId, new Date());
+      return reply.code(result.replayed ? 200 : 201).send({ ...result, offersCreated });
     } catch (error) {
       return reply.code(409).send({
         error: error instanceof Error && error.message.includes("active ride")
