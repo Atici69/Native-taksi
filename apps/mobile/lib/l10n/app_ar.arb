@@ -92,5 +92,6 @@
   "rideCompletedStatus": "اكتملت الرحلة.",
   "rideCancelledStatus": "تم إلغاء الرحلة.",
   "rideStatusFromServer": "يتم جلب الحالة من الخادم.",
-  "cancelRideRequest": "إلغاء الطلب"
+  "cancelRideRequest": "إلغاء الطلب",
+  "activeRideExists": "لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة أخرى."
 }
