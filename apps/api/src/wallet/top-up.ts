@@ -42,6 +42,9 @@ export async function topUpDriverWallet(
   if (authorization.actorId !== command.dealerId) {
     throw new Error("Dealer identity does not match the authenticated actor.");
   }
+  if (!authorization.roles.includes("dealer") && !authorization.roles.includes("system_admin")) {
+    throw new Error("Forbidden: dealer or system administrator role is required.");
+  }
 
   return repository.transaction(async (tx) => {
     const existing = await tx.findTopUpByIdempotencyKey(command.idempotencyKey);
