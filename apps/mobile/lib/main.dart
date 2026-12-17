@@ -1,3 +1,7 @@
+// The Flutter SDK currently deprecates this umbrella import while its
+// replacement package is still evolving. Keep the stable SDK API for now.
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 
 void main() {
