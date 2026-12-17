@@ -127,3 +127,11 @@ flutter run
 - Gelen kutusu uygulama açıkken 30 saniyede bir yenilenir; uygulama arka plana geçtiğinde polling durur.
 - Bu özellik uygulama içi bildirim kutusudur; FCM/APNs push teslimatı veya SMS/e-posta sağlayıcısı entegrasyonu değildir.
 - Bilinmeyen bildirim şablonları uydurulmaz; şablon anahtarı okunabilir biçimde gösterilir. Şu an bilinen `ride.request.new` anahtarı çevrilir.
+
+
+## Yolculuk geçmişi
+
+- Yolcu veya sürücü, alt gezinmedeki Yolculuklar sekmesinden yalnızca kendi katılımcısı olduğu yolculukları backend `GET /v1/rides` üzerinden görüntüler.
+- Yolculuk durumu, tarih, alım/varış koordinatları ve varsa doğrulanmış taksimetre tutarı gösterilir.
+- Yolcu hizmet bedeli snapshot'ı varsa taksimetre ücretinden ayrı şekilde görüntülenir.
+- Bu ekran sürücü kazancını hesaplamaz; sürücü platform kesintisi ve mutabakatı ayrı finansal modül gerektirir.
