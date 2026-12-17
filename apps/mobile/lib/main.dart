@@ -480,7 +480,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         _showMessage(l10n.driverOffline);
       }
     } on LocationServiceException catch (error) {
-      if (error.code == 'background_location_permission_required' && mounted) {
+      if ((error.code == 'background_location_permission_required' ||
+              error.code == 'location_permission_denied_forever') &&
+          mounted) {
         await _showBackgroundLocationSettingsDialog();
       } else if (mounted) {
         _showMessage(error.code == 'location_service_disabled'
