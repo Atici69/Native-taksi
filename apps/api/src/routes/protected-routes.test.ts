@@ -239,6 +239,8 @@ test("dealer can read own wallet balance while passenger cannot", async () => {
   });
   assert.equal(denied.statusCode, 403);
   await passenger.app.close();
+});
+
 test("driver can move assigned ride through arrival and start endpoints", async () => {
   const { app } = await createApp("driver");
   const arrived = await app.inject({
