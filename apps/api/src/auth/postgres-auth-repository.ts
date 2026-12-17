@@ -99,6 +99,13 @@ export class PostgresAuthRepository {
     }
   }
 
+  async invalidateOtpChallenge(challengeId: string, now: Date): Promise<void> {
+    await this.pool.query(
+      "UPDATE auth_otp_challenges SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL",
+      [challengeId, now],
+    );
+  }
+
   async verifyOtpAndCreateSession(input: {
     challengeId: string;
     phoneE164: string;
