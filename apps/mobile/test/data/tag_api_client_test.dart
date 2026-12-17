@@ -372,6 +372,25 @@ void main() {
     client.close();
   });
 
+  test('ride history requests participant-scoped rides from the API', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({'rides': []}), 200);
+      }),
+    );
+
+    final history = await client.rideHistory(limit: 20);
+
+    expect(history['rides'], isEmpty);
+    expect(captured?.url.path, '/v1/rides');
+    expect(captured?.url.queryParameters['limit'], '20');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
