@@ -95,7 +95,7 @@
   "cancelRideRequest": "Çağrıyı iptal et",
   "activeRideExists": "Devam eden bir yolculuğun var. Yeni çağrı oluşturmadan önce mevcut yolculuğu tamamla veya iptal et.",
   "chooseDestination": "Varış noktasını seç",
-  "mapProviderNotConfigured": "Harita sağlayıcısı yapılandırılmamış. Derleme sırasında MAP_TILE_URL_TEMPLATE, MAP_USER_AGENT_PACKAGE ve MAP_ATTRIBUTION tanımlanmalıdır.",
+  "mapProviderNotConfigured": "Harita sağlayıcısı yapılandırılmamış. HTTPS MAP_TILE_URL_TEMPLATE, MAP_USER_AGENT_PACKAGE ve sağlayıcıya ait MAP_ATTRIBUTION tanımlanmalıdır.",
   "tapMapToChooseDestination": "Varış noktasını seçmek için haritaya dokun veya varış noktası olmadan devam et.",
   "destination": "Varış noktası",
   "continueWithoutDestination": "Varış noktası olmadan devam et",
