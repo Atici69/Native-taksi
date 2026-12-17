@@ -114,7 +114,7 @@ test("application submission requires every mandatory document and a vehicle", a
   const { pool, calls } = fakePool({ existingApplication: true });
   await new PostgresDriverOnboardingRepository(pool).submitApplication("driver-1", now);
   assert.ok(calls.some((sql) => sql.includes("status = 'submitted'")));
-  const missing = fakePool({ missingDocuments: true });
+  const missing = fakePool({ missingDocuments: true, existingApplication: true });
   await assert.rejects(new PostgresDriverOnboardingRepository(missing.pool).submitApplication("driver-1", now), /Required documents are missing/);
 });
 
