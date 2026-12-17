@@ -1,13 +1,63 @@
 import { Pool } from "pg";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { PostgresAuthRepository } from "./auth/postgres-auth-repository.js";
+import { PostgresDriverLocationRepository } from "./location/postgres-location-repository.js";
+import { PostgresRideDispatchRepository } from "./dispatch/postgres-ride-acceptance.js";
+import { PostgresRideRequestRepository } from "./rides/postgres-ride-request-repository.js";
+import { PostgresDriverReviewRepository } from "./admin/postgres-driver-review-repository.js";
+import { PostgresWalletTopUpRepository } from "./wallet/postgres-top-up-repository.js";
+import { PostgresWalletAccountProvisioningRepository } from "./wallet/postgres-account-provisioning.js";
+import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
   ? new Pool({ connectionString: config.DATABASE_URL, max: 10, connectionTimeoutMillis: 5_000 })
   : undefined;
 
-const app = await buildApp({ config, ...(pool ? { pool } : {}) });
+const authRepository = pool ? new PostgresAuthRepository(pool) : undefined;
+const protectedRoutes = pool && authRepository
+  ? {
+      auth: authRepository,
+      locations: new PostgresDriverLocationRepository(pool),
+      rideDispatch: new PostgresRideDispatchRepository(pool),
+      rideRequests: new PostgresRideRequestRepository(pool),
+      driverReviews: new PostgresDriverReviewRepository(pool),
+      walletTopUps: new PostgresWalletTopUpRepository(pool),
+      walletProvisioning: new PostgresWalletAccountProvisioningRepository(pool),
+      notifications: new PostgresNotificationRepository(pool),
+    }
+  : undefined;
+
+const app = await buildApp({
+  config,
+  ...(pool ? { pool } : {}),
+  ...(protectedRoutes ? { protectedRoutes } : {}),
+});
+
+const notificationRepository = protectedRoutes?.notifications;
+let notificationCycleRunning = false;
+const notificationTimer = notificationRepository
+  ? setInterval(() => {
+      if (notificationCycleRunning) return;
+      notificationCycleRunning = true;
+      void notificationRepository.deliverInAppNotifications(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi notification cycle failed"))
+        .finally(() => { notificationCycleRunning = false; });
+    }, 2_000)
+  : undefined;
+
+const dispatchRepository = protectedRoutes?.rideDispatch;
+let dispatchCycleRunning = false;
+const dispatchTimer = dispatchRepository
+  ? setInterval(() => {
+      if (dispatchCycleRunning) return;
+      dispatchCycleRunning = true;
+      void dispatchRepository.dispatchPendingRides(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi dispatch cycle failed"))
+        .finally(() => { dispatchCycleRunning = false; });
+    }, 5_000)
+  : undefined;
 
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
@@ -18,6 +68,8 @@ try {
 }
 
 async function shutdown(signal: string): Promise<void> {
+  if (dispatchTimer) clearInterval(dispatchTimer);
+  if (notificationTimer) clearInterval(notificationTimer);
   app.log.info({ signal }, "Shutting down TAG Taksi API");
   await app.close();
   await pool?.end();

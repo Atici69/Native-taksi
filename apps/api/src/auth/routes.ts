@@ -116,23 +116,5 @@ export async function registerAuthRoutes(
     }
   });
 
-  app.get("/v1/me", async (request, reply) => {
-    const token = bearerToken(request.headers.authorization);
-    if (!token) return reply.code(401).send({ error: "unauthorized" });
-    const user = await dependencies.repository.authenticateAccessToken(token, new Date());
-    if (!user) return reply.code(401).send({ error: "unauthorized" });
-    return {
-      id: user.userId,
-      phoneE164: user.phoneE164,
-      preferredLanguage: user.preferredLanguage,
-      roles: user.roles,
-    };
-  });
 
-  app.post("/v1/auth/logout", async (request, reply) => {
-    const token = bearerToken(request.headers.authorization);
-    if (!token) return reply.code(401).send({ error: "unauthorized" });
-    await dependencies.repository.revokeSession(token, new Date());
-    return reply.code(204).send();
-  });
 }

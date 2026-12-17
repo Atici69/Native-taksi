@@ -1,0 +1,336 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { AuthorizationContext } from "../access/authorization.js";
+import { PostgresAuthRepository } from "../auth/postgres-auth-repository.js";
+import { PostgresDriverLocationRepository } from "../location/postgres-location-repository.js";
+import { PostgresRideDispatchRepository } from "../dispatch/postgres-ride-acceptance.js";
+import { PostgresRideRequestRepository } from "../rides/postgres-ride-request-repository.js";
+import { PostgresDriverReviewRepository } from "../admin/postgres-driver-review-repository.js";
+import { topUpDriverWallet, type WalletTopUpRepository } from "../wallet/top-up.js";
+import { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
+import { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
+
+export interface ProtectedRouteDependencies {
+  auth: PostgresAuthRepository;
+  locations: PostgresDriverLocationRepository;
+  rideDispatch: PostgresRideDispatchRepository;
+  rideRequests: PostgresRideRequestRepository;
+  driverReviews: PostgresDriverReviewRepository;
+  walletTopUps: WalletTopUpRepository;
+  walletProvisioning: PostgresWalletAccountProvisioningRepository;
+  notifications: PostgresNotificationRepository;
+}
+
+type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
+
+const rideRequestSchema = z.object({
+  pickup: z.object({
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+  }).strict(),
+  destination: z.object({
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+  }).strict().optional(),
+}).strict();
+
+const locationSchema = z.object({
+  latitude: z.number().finite().min(-90).max(90),
+  longitude: z.number().finite().min(-180).max(180),
+  accuracyMeters: z.number().finite().min(0).max(100),
+}).strict();
+
+const presenceSchema = z.object({
+  status: z.enum(["online", "offline"]),
+  vehicleId: z.string().uuid().optional(),
+}).strict();
+
+const consentSchema = z.object({ granted: z.boolean() }).strict();
+
+const topUpSchema = z.object({
+  amountMinor: z.number().int().safe().positive(),
+  externalReference: z.string().trim().min(1).max(160),
+}).strict();
+
+const reviewSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  note: z.string().trim().max(1000).optional(),
+}).strict();
+
+const documentReviewSchema = z.object({
+  decision: z.enum(["approve", "reject"]),
+  rejectionReason: z.string().trim().max(500).optional(),
+}).strict();
+
+async function authenticate(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  repository: PostgresAuthRepository,
+): Promise<NonNullable<AuthenticatedRequestUser> | null> {
+  const header = request.headers.authorization;
+  const match = header ? /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(header) : null;
+  const token = match?.[1];
+  if (!token) {
+    reply.code(401).send({ error: "unauthorized" });
+    return null;
+  }
+  const user = await repository.authenticateAccessToken(token, new Date());
+  if (!user) {
+    reply.code(401).send({ error: "unauthorized" });
+    return null;
+  }
+  return user;
+}
+
+function hasRole(user: NonNullable<AuthenticatedRequestUser>, role: string): boolean {
+  return user.roles.includes(role as never) || user.roles.includes("system_admin");
+}
+
+function idempotencyKey(request: FastifyRequest): string | null {
+  const value = request.headers["idempotency-key"];
+  return typeof value === "string" && value.trim().length > 0 && value.length <= 128
+    ? value.trim()
+    : null;
+}
+
+export async function registerProtectedRoutes(
+  app: FastifyInstance,
+  dependencies: ProtectedRouteDependencies,
+): Promise<void> {
+  app.get("/v1/me", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    return {
+      id: user.userId,
+      phoneE164: user.phoneE164,
+      preferredLanguage: user.preferredLanguage,
+      roles: user.roles,
+    };
+  });
+
+  app.post("/v1/auth/logout", async (request, reply) => {
+    const header = request.headers.authorization;
+    const match = header ? /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(header) : null;
+    const token = match?.[1];
+    if (!token) return reply.code(401).send({ error: "unauthorized" });
+    await dependencies.auth.revokeSession(token, new Date());
+    return reply.code(204).send();
+  });
+
+
+  app.get("/v1/notifications", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "invalid_request" });
+    const notifications = await dependencies.notifications.getInbox(user.userId, query.data.limit);
+    return { notifications };
+  });
+
+  app.post("/v1/notifications/:notificationId/read", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const params = z.object({ notificationId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    const marked = await dependencies.notifications.markRead(user.userId, params.data.notificationId, new Date());
+    return marked ? reply.code(204).send() : reply.code(404).send({ error: "notification_not_found" });
+  });
+
+  app.post("/v1/rides", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "passenger")) return reply.code(403).send({ error: "forbidden" });
+    const key = idempotencyKey(request);
+    const parsed = rideRequestSchema.safeParse(request.body);
+    if (!key || !parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.rideRequests.createRideRequest({
+        authenticatedPassengerId: user.userId,
+        pickup: parsed.data.pickup,
+        ...(parsed.data.destination ? { destination: parsed.data.destination } : {}),
+        idempotencyKey: key,
+        now: new Date(),
+      });
+      const offersCreated = await dependencies.rideDispatch.createOffersForRide(result.rideId, new Date());
+      return reply.code(result.replayed ? 200 : 201).send({ ...result, offersCreated });
+    } catch (error) {
+      return reply.code(409).send({
+        error: error instanceof Error && error.message.includes("active ride")
+          ? "active_ride_exists"
+          : "ride_request_rejected",
+      });
+    }
+  });
+
+  app.post("/v1/rides/:rideId/accept", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const key = idempotencyKey(request);
+    if (!params.success || !key) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.rideDispatch.acceptRide({
+        rideId: params.data.rideId,
+        authenticatedDriverId: user.userId,
+        idempotencyKey: key,
+        now: new Date(),
+      });
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "ride_acceptance_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/location-consent", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = consentSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    await dependencies.locations.setLocationConsent(user.userId, parsed.data.granted);
+    return reply.code(204).send();
+  });
+
+  app.post("/v1/driver/presence", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = presenceSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      if (parsed.data.status === "online") {
+        if (!parsed.data.vehicleId) return reply.code(400).send({ error: "vehicle_required" });
+        await dependencies.locations.setOnline(user.userId, parsed.data.vehicleId);
+      } else {
+        await dependencies.locations.setOffline(user.userId);
+      }
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "presence_change_rejected" });
+    }
+  });
+
+  app.post("/v1/driver/location", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = locationSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.locations.updateLocation(user.userId, {
+        ...parsed.data,
+        recordedAt: new Date(),
+      }, {
+        now: new Date(),
+        maxAccuracyMeters: 100,
+        maxFutureSkewSeconds: 5,
+        maxAgeSeconds: 30,
+      });
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "location_update_rejected" });
+    }
+  });
+
+  app.post("/v1/dealer/drivers/:driverId/wallet/topups", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "dealer")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ driverId: z.string().uuid() }).safeParse(request.params);
+    const parsed = topUpSchema.safeParse(request.body);
+    const key = idempotencyKey(request);
+    if (!params.success || !parsed.success || !key) return reply.code(400).send({ error: "invalid_request" });
+    const authorization: AuthorizationContext = {
+      actorId: user.userId,
+      roles: user.roles,
+      permission: "wallet:top_up",
+    };
+    try {
+      const result = await topUpDriverWallet({
+        dealerId: user.userId,
+        driverId: params.data.driverId,
+        amountMinor: parsed.data.amountMinor,
+        externalReference: parsed.data.externalReference,
+        idempotencyKey: key,
+      }, authorization, dependencies.walletTopUps);
+      return reply.code(result.replayed ? 200 : 201).send(result);
+    } catch {
+      return reply.code(409).send({ error: "wallet_topup_rejected" });
+    }
+  });
+
+  app.post("/v1/wallet/provision", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    try {
+      const accounts = await dependencies.walletProvisioning.ensureOwnWalletAccounts(user.userId);
+      return reply.code(200).send({ accounts });
+    } catch {
+      return reply.code(403).send({ error: "wallet_not_eligible" });
+    }
+  });
+
+  app.post("/v1/admin/driver-applications/:applicationId/review", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ applicationId: z.string().uuid() }).safeParse(request.params);
+    const parsed = reviewSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.driverReviews.reviewApplication({
+        applicationId: params.data.applicationId,
+        authenticatedReviewerId: user.userId,
+        decision: parsed.data.decision,
+        ...(parsed.data.note !== undefined ? { note: parsed.data.note } : {}),
+        now: new Date(),
+      });
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "driver_review_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/driver-documents/:documentId/review", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ documentId: z.string().uuid() }).safeParse(request.params);
+    const parsed = documentReviewSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.driverReviews.reviewDocument({
+        documentId: params.data.documentId,
+        authenticatedReviewerId: user.userId,
+        decision: parsed.data.decision,
+        ...(parsed.data.rejectionReason !== undefined ? { rejectionReason: parsed.data.rejectionReason } : {}),
+        now: new Date(),
+      });
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "document_review_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/vehicles/:vehicleId/review", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ vehicleId: z.string().uuid() }).safeParse(request.params);
+    const parsed = reviewSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.driverReviews.reviewVehicle({
+        vehicleId: params.data.vehicleId,
+        authenticatedReviewerId: user.userId,
+        decision: parsed.data.decision,
+        ...(parsed.data.note !== undefined ? { note: parsed.data.note } : {}),
+        now: new Date(),
+      });
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "vehicle_review_rejected" });
+    }
+  });
+}

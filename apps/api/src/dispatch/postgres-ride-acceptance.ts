@@ -12,6 +12,81 @@ export interface AcceptedRide {
 export class PostgresRideDispatchRepository {
   constructor(private readonly pool: Pool) {}
 
+  async dispatchPendingRides(now: Date, batchSize = 25): Promise<number> {
+    if (!Number.isFinite(now.getTime()) || !Number.isInteger(batchSize) ||
+      batchSize < 1 || batchSize > 100) {
+      throw new TypeError("Dispatch worker batch is invalid.");
+    }
+    const pending = await this.pool.query<{ id: string }>(
+      "SELECT id::text FROM rides WHERE status = 'requested' AND dispatch_expires_at > $1 ORDER BY requested_at ASC LIMIT $2",
+      [now, batchSize],
+    );
+    let createdOffers = 0;
+    for (const ride of pending.rows) {
+      createdOffers += await this.createOffersForRide(ride.id, now);
+    }
+    return createdOffers;
+  }
+
+  async createOffersForRide(rideId: string, now: Date, maxDrivers = 20): Promise<number> {
+    if (!rideId.trim() || !Number.isFinite(now.getTime()) ||
+      !Number.isInteger(maxDrivers) || maxDrivers < 1 || maxDrivers > 50) {
+      throw new TypeError("Ride dispatch command is invalid.");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const rideResult = await client.query<{ latitude: string; longitude: string; expires_at: Date }>(
+        "SELECT ST_Y(pickup_location::geometry)::text AS latitude, ST_X(pickup_location::geometry)::text AS longitude, COALESCE(dispatch_expires_at, $2 + interval '90 seconds') AS expires_at FROM rides WHERE id = $1 AND status = 'requested' AND (dispatch_expires_at IS NULL OR dispatch_expires_at > $2) FOR UPDATE",
+        [rideId, now],
+      );
+      const ride = rideResult.rows[0];
+      if (!ride) {
+        await client.query("COMMIT");
+        return 0;
+      }
+      const candidates = await client.query<{
+        driver_id: string;
+        vehicle_id: string;
+        distance_meters: string;
+        preferred_language: "tr" | "en" | "ar";
+      }>(
+        "SELECT dp.driver_user_id::text AS driver_id, dp.vehicle_id::text AS vehicle_id, ST_Distance(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)::text AS distance_meters, u.preferred_language FROM driver_presence dp JOIN driver_applications da ON da.user_id = dp.driver_user_id AND da.status = 'approved' JOIN user_roles ur ON ur.user_id = dp.driver_user_id AND ur.role = 'driver' JOIN driver_location_consents lc ON lc.driver_user_id = dp.driver_user_id AND lc.granted_at IS NOT NULL AND lc.revoked_at IS NULL JOIN vehicles v ON v.id = dp.vehicle_id AND v.driver_user_id = dp.driver_user_id AND v.approval_status = 'approved' AND v.is_active = true JOIN driver_live_locations loc ON loc.driver_user_id = dp.driver_user_id AND loc.expires_at > $3 JOIN app_users u ON u.id = dp.driver_user_id AND u.is_active = true JOIN wallet_account_balances wb ON wb.owner_user_id = dp.driver_user_id AND wb.account_kind = 'driver_available' AND wb.balance_minor > 0 WHERE dp.status = 'online' AND NOT EXISTS (SELECT 1 FROM rides active WHERE active.driver_user_id = dp.driver_user_id AND active.status IN ('accepted', 'driver_arrived', 'in_progress')) AND ST_DWithin(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, 3000) ORDER BY ST_Distance(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography), dp.driver_user_id LIMIT $4",
+        [Number(ride.latitude), Number(ride.longitude), now, maxDrivers],
+      );
+
+      let created = 0;
+      for (const candidate of candidates.rows) {
+        const offer = await client.query<{ id: string }>(
+          "INSERT INTO ride_dispatch_offers (ride_id, driver_user_id, vehicle_id, status, offered_at, expires_at) VALUES ($1, $2, $3, 'offered', $4, $5) ON CONFLICT (ride_id, driver_user_id) DO NOTHING RETURNING id::text",
+          [rideId, candidate.driver_id, candidate.vehicle_id, now, ride.expires_at],
+        );
+        if (offer.rowCount !== 1) continue;
+        created++;
+
+        const variables = JSON.stringify({
+          rideId,
+          distanceMeters: Math.round(Number(candidate.distance_meters)),
+        });
+        await client.query(
+          "INSERT INTO notification_outbox (idempotency_key, recipient_user_id, channel, template_key, language, template_variables) VALUES ($1, $2, 'in_app', 'ride.request.new', $3, $4::jsonb) ON CONFLICT (idempotency_key) DO NOTHING",
+          ["ride-offer-inapp:" + rideId + ":" + candidate.driver_id, candidate.driver_id, candidate.preferred_language, variables],
+        );
+        await client.query(
+          "INSERT INTO notification_outbox (idempotency_key, recipient_user_id, channel, template_key, language, template_variables) SELECT $1, $2, 'push', 'ride.request.new', $3, $4::jsonb WHERE NOT EXISTS (SELECT 1 FROM user_notification_preferences WHERE user_id = $2 AND channel = 'push' AND is_enabled = false) ON CONFLICT (idempotency_key) DO NOTHING",
+          ["ride-offer-push:" + rideId + ":" + candidate.driver_id, candidate.driver_id, candidate.preferred_language, variables],
+        );
+      }
+      await client.query("COMMIT");
+      return created;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async acceptRide(input: {
     rideId: string;
     authenticatedDriverId: string;
@@ -64,6 +139,14 @@ export class PostgresRideDispatchRepository {
         };
       }
 
+      const offerResult = await client.query<{ vehicle_id: string }>(
+        "SELECT vehicle_id::text FROM ride_dispatch_offers WHERE ride_id = $1 AND driver_user_id = $2 AND status = 'offered' AND expires_at > $3 FOR UPDATE",
+        [input.rideId, input.authenticatedDriverId, input.now],
+      );
+      if (offerResult.rows[0]?.vehicle_id !== vehicleId) {
+        throw new Error("Driver has no active offer for this ride.");
+      }
+
       const walletAccount = await client.query<{ id: string }>(
         "SELECT id FROM wallet_accounts WHERE owner_user_id = $1 AND account_kind = 'driver_available' AND is_active = true FOR UPDATE",
         [input.authenticatedDriverId],
@@ -99,6 +182,14 @@ export class PostgresRideDispatchRepository {
       const acceptedAt = updated.rows[0]?.accepted_at;
       if (!acceptedAt) throw new Error("Ride acceptance lost a concurrent state transition.");
 
+      await client.query(
+        "UPDATE ride_dispatch_offers SET status = 'accepted', responded_at = $3 WHERE ride_id = $1 AND driver_user_id = $2 AND status = 'offered'",
+        [input.rideId, input.authenticatedDriverId, input.now],
+      );
+      await client.query(
+        "UPDATE ride_dispatch_offers SET status = 'expired', responded_at = $2 WHERE ride_id = $1 AND driver_user_id <> $3 AND status = 'offered'",
+        [input.rideId, input.now, input.authenticatedDriverId],
+      );
       await client.query(
         "INSERT INTO ride_events (ride_id, actor_user_id, previous_status, next_status, idempotency_key, event_data) VALUES ($1, $2, 'requested', 'accepted', $3, jsonb_build_object('vehicleId', $4::text))",
         [input.rideId, input.authenticatedDriverId, input.idempotencyKey, vehicleId],
