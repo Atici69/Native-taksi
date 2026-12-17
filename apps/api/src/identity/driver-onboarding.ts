@@ -135,11 +135,12 @@ export class PostgresDriverOnboardingRepository {
       input.sizeBytes > maximumDocumentBytes || !Number.isFinite(input.now.getTime())) {
       throw new TypeError("Document upload request is invalid.");
     }
-    const application = await this.pool.query(
-      "SELECT 1 FROM driver_applications WHERE user_id = $1 AND status = 'draft'",
+    const application = await this.pool.query<{ id: string }>(
+      "SELECT id::text FROM driver_applications WHERE user_id = $1 AND status = 'draft'",
       [input.authenticatedDriverId],
     );
-    if (application.rowCount !== 1) throw new Error("Documents can only be uploaded to a draft application.");
+    const applicationId = application.rows[0]?.id;
+    if (!applicationId) throw new Error("Documents can only be uploaded to a draft application.");
     const intent = await input.storage.createUploadIntent({
       ownerUserId: input.authenticatedDriverId,
       documentType: input.documentType,
@@ -154,6 +155,10 @@ export class PostgresDriverOnboardingRepository {
       intent.expiresAt.getTime() > input.now.getTime() + 15 * 60 * 1000) {
       throw new Error("Private storage provider returned an invalid upload intent.");
     }
+    await this.pool.query(
+      "INSERT INTO driver_document_upload_intents (application_id, owner_user_id, document_type, object_key, expected_content_type, maximum_size_bytes, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+      [applicationId, input.authenticatedDriverId, input.documentType, intent.objectKey, input.contentType, input.sizeBytes, intent.expiresAt],
+    );
     return intent;
   }
 
@@ -183,21 +188,55 @@ export class PostgresDriverOnboardingRepository {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const application = await client.query<{ id: string }>(
-        "SELECT id::text FROM driver_applications WHERE user_id = $1 AND status = 'draft' FOR UPDATE",
-        [input.authenticatedDriverId],
+      const intentResult = await client.query<{
+        id: string;
+        application_id: string;
+        document_type: DriverDocumentType;
+        expected_content_type: string;
+        maximum_size_bytes: number;
+        expires_at: Date;
+        status: string;
+      }>(
+        "SELECT id::text, application_id::text, document_type, expected_content_type, maximum_size_bytes, expires_at, status::text FROM driver_document_upload_intents WHERE owner_user_id = $1 AND object_key = $2 FOR UPDATE",
+        [input.authenticatedDriverId, input.objectKey],
       );
-      const applicationId = application.rows[0]?.id;
-      if (!applicationId) throw new Error("Documents can only be finalized for a draft application.");
+      const intent = intentResult.rows[0];
+      if (!intent || intent.document_type !== input.documentType) {
+        throw new Error("Document upload intent does not belong to this user/type.");
+      }
+      if (intent.status === "finalized") {
+        const existing = await client.query<{ id: string }>(
+          "SELECT id::text FROM driver_application_documents WHERE storage_object_key = $1",
+          [input.objectKey],
+        );
+        const existingId = existing.rows[0]?.id;
+        if (!existingId) throw new Error("Finalized document metadata is missing.");
+        await client.query("COMMIT");
+        return existingId;
+      }
+      if (intent.status !== "issued" || intent.expires_at <= input.now ||
+        intent.expected_content_type !== verified.contentType ||
+        verified.sizeBytes > intent.maximum_size_bytes) {
+        throw new Error("Document upload does not match its active signed intent.");
+      }
+      const application = await client.query(
+        "SELECT 1 FROM driver_applications WHERE id = $1 AND user_id = $2 AND status = 'draft'",
+        [intent.application_id, input.authenticatedDriverId],
+      );
+      if (application.rowCount !== 1) throw new Error("Documents can only be finalized for a draft application.");
       const result = await client.query<{ id: string }>(
         "INSERT INTO driver_application_documents (application_id, document_type, storage_object_key, content_sha256, uploaded_at) VALUES ($1, $2, $3, $4, $5) RETURNING id::text",
-        [applicationId, input.documentType, verified.objectKey, verified.sha256, input.now],
+        [intent.application_id, input.documentType, verified.objectKey, verified.sha256, input.now],
       );
       const documentId = result.rows[0]?.id;
       if (!documentId) throw new Error("Document metadata could not be stored.");
       await client.query(
+        "UPDATE driver_document_upload_intents SET status = 'finalized', finalized_at = $2 WHERE id = $1 AND status = 'issued'",
+        [intent.id, input.now],
+      );
+      await client.query(
         "INSERT INTO driver_application_events (application_id, actor_user_id, previous_status, next_status, note, occurred_at) VALUES ($1, $2, 'draft', 'draft', $3, $4)",
-        [applicationId, input.authenticatedDriverId, "Document uploaded: " + input.documentType, input.now],
+        [intent.application_id, input.authenticatedDriverId, "Document uploaded: " + input.documentType, input.now],
       );
       await client.query("COMMIT");
       return documentId;
