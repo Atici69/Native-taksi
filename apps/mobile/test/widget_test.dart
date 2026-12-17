@@ -102,6 +102,14 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<Map<String, dynamic>> getRide(String rideId) async => {
+    'ride': {'rideId': rideId, 'status': 'requested'},
+  };
+
+  @override
+  Future<void> cancelRide(String rideId, {required String reason}) async {}
+
+  @override
   Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
     lastOnline = online;
     lastVehicleId = vehicleId;
