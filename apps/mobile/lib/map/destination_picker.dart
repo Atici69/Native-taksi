@@ -50,7 +50,7 @@ class ConfiguredMapPreview extends StatelessWidget {
                 ),
               ],
             ),
-            RichAttributionWidget(
+            const RichAttributionWidget(
               attributions: [TextSourceAttribution(_mapAttribution)],
             ),
           ],
@@ -151,7 +151,7 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
                                 ),
                             ],
                           ),
-                          RichAttributionWidget(
+                          const RichAttributionWidget(
                             attributions: [
                               TextSourceAttribution(_mapAttribution),
                             ],
@@ -169,8 +169,8 @@ class _DestinationPickerDialogState extends State<DestinationPickerDialog> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.map_outlined, size: 42),
-                          SizedBox(height: 12),
+                          const Icon(Icons.map_outlined, size: 42),
+                          const SizedBox(height: 12),
                           Text(
                             l10n.mapProviderNotConfigured,
                             textAlign: TextAlign.center,
