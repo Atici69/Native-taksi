@@ -19,6 +19,7 @@ import { PostgresDriverOnboardingRepository, type DriverDocumentType } from "../
 import type { PrivateDocumentStorageProvider } from "../identity/private-document-storage.js";
 import { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 import { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
+import { PostgresCampaignReferralRepository } from "../campaigns/postgres-campaign-referral-repository.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -36,6 +37,7 @@ export interface ProtectedRouteDependencies {
   documentStorage?: PrivateDocumentStorageProvider;
   dealerWallet: PostgresDealerWalletRepository;
   rideLifecycle: PostgresRideLifecycleRepository;
+  campaigns: PostgresCampaignReferralRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -67,6 +69,25 @@ const consentSchema = z.object({ granted: z.boolean() }).strict();
 const topUpSchema = z.object({
   amountMinor: z.number().int().safe().positive(),
   externalReference: z.string().trim().min(1).max(160),
+}).strict();
+
+const campaignDraftSchema = z.object({
+  code: z.string().trim().min(3).max(40),
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(2000),
+  terms: z.string().max(5000).default(""),
+  imageUrl: z.string().url().startsWith("https://").max(1000).optional(),
+  audience: z.enum(["all", "passenger", "driver"]),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+}).strict();
+
+const referralAttributionSchema = z.object({
+  code: z.string().trim().min(6).max(20),
+}).strict();
+
+const referralReviewSchema = z.object({
+  decision: z.enum(["qualified", "rejected"]),
 }).strict();
 
 const cancelRideSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
@@ -192,6 +213,150 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.get("/v1/campaigns", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const roles: Array<"passenger" | "driver"> = [];
+    if (hasRole(user, "passenger")) roles.push("passenger");
+    if (hasRole(user, "driver")) roles.push("driver");
+    if (roles.length === 0) return reply.code(403).send({ error: "forbidden" });
+    const campaigns = await Promise.all(roles.map((audienceRole) =>
+      dependencies.campaigns.listActiveCampaigns({
+        authenticatedUserId: user.userId,
+        audienceRole,
+        now: new Date(),
+      }),
+    ));
+    const unique = new Map(campaigns.flat().map((campaign) => [campaign.id, campaign]));
+    return { campaigns: [...unique.values()] };
+  });
+
+  app.post("/v1/campaigns/:campaignId/claim", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const params = z.object({ campaignId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    const audienceRole = hasRole(user, "driver") ? "driver" : hasRole(user, "passenger") ? "passenger" : null;
+    if (!audienceRole) return reply.code(403).send({ error: "forbidden" });
+    try {
+      const result = await dependencies.campaigns.claimCampaign({
+        campaignId: params.data.campaignId,
+        authenticatedUserId: user.userId,
+        audienceRole,
+        now: new Date(),
+      });
+      return reply.code(result.replayed ? 200 : 201).send(result);
+    } catch {
+      return reply.code(409).send({ error: "campaign_claim_rejected" });
+    }
+  });
+
+  app.get("/v1/referrals", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const code = await dependencies.campaigns.getReferralCode(user.userId);
+    return { code };
+  });
+
+  app.post("/v1/referrals/attribute", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const parsed = referralAttributionSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const referralId = await dependencies.campaigns.attributeReferral({
+        authenticatedInviteeId: user.userId,
+        referralCode: parsed.data.code,
+        now: new Date(),
+      });
+      return reply.code(201).send({ referralId, status: "pending" });
+    } catch {
+      return reply.code(409).send({ error: "referral_attribution_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/campaigns", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = campaignDraftSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const { imageUrl, ...fields } = parsed.data;
+      const campaignId = await dependencies.campaigns.createDraft({
+        ...fields,
+        ...(imageUrl ? { imageUrl } : {}),
+        startsAt: new Date(parsed.data.startsAt),
+        endsAt: new Date(parsed.data.endsAt),
+      }, user.userId);
+      return reply.code(201).send({ campaignId, status: "draft" });
+    } catch {
+      return reply.code(409).send({ error: "campaign_create_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/campaigns/:campaignId/approve", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ campaignId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.campaigns.approveCampaign(params.data.campaignId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "campaign_approval_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/campaigns/:campaignId/publish", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ campaignId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.campaigns.publishCampaign(params.data.campaignId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "campaign_publish_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/campaigns/:campaignId/pause", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ campaignId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.campaigns.pauseCampaign(params.data.campaignId, user.userId, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "campaign_pause_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/referrals/:referralId/review", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ referralId: z.string().uuid() }).safeParse(request.params);
+    const parsed = referralReviewSchema.safeParse(request.body);
+    if (!params.success || !parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.campaigns.reviewReferral({
+        referralId: params.data.referralId,
+        authenticatedOperationsId: user.userId,
+        decision: parsed.data.decision,
+        now: new Date(),
+      });
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "referral_review_rejected" });
+    }
+  });
 
   app.post("/v1/admin/dealers/:dealerId/drivers/:driverId/assign", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
