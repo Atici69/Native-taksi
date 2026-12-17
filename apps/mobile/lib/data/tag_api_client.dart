@@ -143,10 +143,15 @@ class TagApiClient {
       body: {'refreshToken': refresh},
       authenticated: false,
     );
-    final access = response['accessToken']?.toString();
-    final nextRefresh = response['refreshToken']?.toString();
-    if (access == null || nextRefresh == null) {
-      throw const FormatException('Refresh response did not contain rotated session tokens.');
+    final tokens = response['tokens'];
+    if (tokens is! Map<String, dynamic>) {
+      throw const FormatException('Refresh response did not contain a tokens object.');
+    }
+    final access = tokens['accessToken']?.toString();
+    final nextRefresh = tokens['refreshToken']?.toString();
+    if (access == null || access.isEmpty ||
+        nextRefresh == null || nextRefresh.isEmpty) {
+      throw const FormatException('Refresh response did not contain valid rotated session tokens.');
     }
     await _tokenStore.writeTokens(accessToken: access, refreshToken: nextRefresh);
   }
