@@ -257,11 +257,11 @@ class FakeLocationGateway implements LocationGateway {
 
   @override
   Future<LocationPermissionState> checkPermission() async =>
-      LocationPermissionState.whileInUse;
+      LocationPermissionState.always;
 
   @override
   Future<LocationPermissionState> requestPermission() async =>
-      LocationPermissionState.whileInUse;
+      LocationPermissionState.always;
 
   @override
   Future<DevicePosition> getCurrentPosition() async => DevicePosition(
@@ -270,6 +270,13 @@ class FakeLocationGateway implements LocationGateway {
         accuracyMeters: 5,
         timestamp: DateTime.utc(2026, 12, 17),
       );
+
+  @override
+  Stream<DevicePosition> getPositionStream({required bool background}) =>
+      const Stream.empty();
+
+  @override
+  Future<bool> openAppSettings() async => true;
 }
 
 void main() {
