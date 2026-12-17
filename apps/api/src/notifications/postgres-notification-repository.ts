@@ -34,6 +34,37 @@ export class PostgresNotificationRepository {
     }
   }
 
+  async registerDeviceToken(input: {
+    userId: string;
+    platform: "android" | "ios";
+    token: string;
+    now: Date;
+  }): Promise<void> {
+    if (!input.userId.trim() || !input.token.trim() || input.token.length < 32 ||
+      input.token.length > 4096 || !Number.isFinite(input.now.getTime())) {
+      throw new TypeError("Push device token registration is invalid.");
+    }
+    await this.pool.query(
+      "INSERT INTO device_push_tokens (user_id, platform, token, created_at, updated_at, revoked_at) VALUES ($1, $2, $3, $4, $4, NULL) ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, updated_at = EXCLUDED.updated_at, revoked_at = NULL",
+      [input.userId, input.platform, input.token, input.now],
+    );
+  }
+
+  async revokeDeviceToken(input: {
+    userId: string;
+    token: string;
+    now: Date;
+  }): Promise<boolean> {
+    if (!input.userId.trim() || !input.token.trim() || !Number.isFinite(input.now.getTime())) {
+      throw new TypeError("Push device token revocation is invalid.");
+    }
+    const result = await this.pool.query(
+      "UPDATE device_push_tokens SET revoked_at = COALESCE(revoked_at, $3), updated_at = $3 WHERE user_id = $1 AND token = $2 AND revoked_at IS NULL",
+      [input.userId, input.token, input.now],
+    );
+    return result.rowCount === 1;
+  }
+
   async getInbox(userId: string, limit = 30): Promise<UserNotification[]> {
     if (!userId.trim() || !Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new TypeError("Notification inbox query is invalid.");
