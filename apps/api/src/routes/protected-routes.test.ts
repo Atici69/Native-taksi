@@ -12,6 +12,7 @@ import type { PostgresTariffRepository } from "../tariff/postgres-tariff-reposit
 import type { PostgresRideMessagingRepository } from "../messaging/postgres-ride-messaging-repository.js";
 import type { PostgresDriverOnboardingRepository } from "../identity/driver-onboarding.js";
 import type { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
+import type { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -51,6 +52,13 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     } as unknown as PostgresRideRequestRepository,
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
+    rideLifecycle: {
+      listRides: async () => [],
+      getRide: async () => ({ rideId: "ride-1", status: "accepted" }),
+      markDriverArrived: async () => ({ rideId: "ride-1", status: "driver_arrived", replayed: false }),
+      startRide: async () => ({ rideId: "ride-1", status: "in_progress", replayed: false }),
+      cancelRide: async () => ({ rideId: "ride-1", status: "cancelled", replayed: false }),
+    } as unknown as PostgresRideLifecycleRepository,
     dealerWallet: {
       assignDriver: async () => ({ assignmentId: "assignment-1", replayed: false }),
       revokeAssignment: async () => undefined,
@@ -231,4 +239,21 @@ test("dealer can read own wallet balance while passenger cannot", async () => {
   });
   assert.equal(denied.statusCode, 403);
   await passenger.app.close();
+test("driver can move assigned ride through arrival and start endpoints", async () => {
+  const { app } = await createApp("driver");
+  const arrived = await app.inject({
+    method: "POST",
+    url: "/v1/rides/11111111-1111-4111-8111-111111111111/arrived",
+    headers: { authorization: `Bearer ${token}`, "idempotency-key": "arrived-1" },
+  });
+  assert.equal(arrived.statusCode, 200);
+  const started = await app.inject({
+    method: "POST",
+    url: "/v1/rides/11111111-1111-4111-8111-111111111111/start",
+    headers: { authorization: `Bearer ${token}`, "idempotency-key": "start-1" },
+  });
+  assert.equal(started.statusCode, 200);
+  await app.close();
+});
+
 });
