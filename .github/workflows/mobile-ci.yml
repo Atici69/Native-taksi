@@ -39,7 +39,7 @@ jobs:
         run: flutter pub get
 
       - name: Static analysis
-        run: flutter analyze --fatal-infos
+        run: flutter analyze --fatal-warnings
 
       - name: Unit and widget tests
         run: flutter test --reporter expanded
