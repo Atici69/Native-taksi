@@ -6,7 +6,7 @@ on:
       - "apps/api/**"
       - ".github/workflows/api-ci.yml"
   push:
-    branches: [main, architecture/tag-taksi-foundation]
+    branches: [main, architecture/tag-taksi-foundation, "feature/**", "integration/**"]
     paths:
       - "apps/api/**"
       - ".github/workflows/api-ci.yml"
