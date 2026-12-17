@@ -19,6 +19,12 @@ abstract interface class AuthGateway {
   });
   Future<List<Map<String, dynamic>>> listDriverVehicles();
   Future<void> setDriverPresence({required bool online, String? vehicleId});
+  Future<void> setLocationConsent(bool granted);
+  Future<void> publishDriverLocation({
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+  });
   Future<void> clearSession();
 }
 
@@ -76,6 +82,24 @@ class TagApiAuthGateway implements AuthGateway {
   @override
   Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
     await client.setDriverPresence(online: online, vehicleId: vehicleId);
+  }
+
+  @override
+  Future<void> setLocationConsent(bool granted) async {
+    await client.setLocationConsent(granted);
+  }
+
+  @override
+  Future<void> publishDriverLocation({
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+  }) async {
+    await client.publishDriverLocation(
+      latitude: latitude,
+      longitude: longitude,
+      accuracyMeters: accuracyMeters,
+    );
   }
 
   @override
