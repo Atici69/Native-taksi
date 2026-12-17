@@ -18,6 +18,7 @@ import type { TranslationProvider } from "../messaging/translation-provider.js";
 import { PostgresDriverOnboardingRepository, type DriverDocumentType } from "../identity/driver-onboarding.js";
 import type { PrivateDocumentStorageProvider } from "../identity/private-document-storage.js";
 import { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
+import { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -34,6 +35,7 @@ export interface ProtectedRouteDependencies {
   driverOnboarding: PostgresDriverOnboardingRepository;
   documentStorage?: PrivateDocumentStorageProvider;
   dealerWallet: PostgresDealerWalletRepository;
+  rideLifecycle: PostgresRideLifecycleRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -66,6 +68,8 @@ const topUpSchema = z.object({
   amountMinor: z.number().int().safe().positive(),
   externalReference: z.string().trim().min(1).max(160),
 }).strict();
+
+const cancelRideSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
 
 const vehicleRegistrationSchema = z.object({
   plateNumber: z.string().trim().min(5).max(16),
@@ -598,6 +602,88 @@ export async function registerProtectedRoutes(
     if (!params.success) return reply.code(400).send({ error: "invalid_request" });
     const marked = await dependencies.notifications.markRead(user.userId, params.data.notificationId, new Date());
     return marked ? reply.code(204).send() : reply.code(404).send({ error: "notification_not_found" });
+  });
+
+  app.get("/v1/rides", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30) }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "invalid_request" });
+    const rides = await dependencies.rideLifecycle.listRides(user.userId, query.data.limit);
+    return { rides };
+  });
+
+  app.get("/v1/rides/:rideId", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    const ride = await dependencies.rideLifecycle.getRide(params.data.rideId, user.userId);
+    return ride ? { ride } : reply.code(404).send({ error: "ride_not_found" });
+  });
+
+  app.post("/v1/rides/:rideId/arrived", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const key = idempotencyKey(request);
+    if (!params.success || !key) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.rideLifecycle.markDriverArrived({
+        rideId: params.data.rideId,
+        authenticatedDriverId: user.userId,
+        idempotencyKey: key,
+        now: new Date(),
+      });
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "driver_arrival_rejected" });
+    }
+  });
+
+  app.post("/v1/rides/:rideId/start", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const key = idempotencyKey(request);
+    if (!params.success || !key) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.rideLifecycle.startRide({
+        rideId: params.data.rideId,
+        authenticatedDriverId: user.userId,
+        idempotencyKey: key,
+        now: new Date(),
+      });
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "ride_start_rejected" });
+    }
+  });
+
+  app.post("/v1/rides/:rideId/cancel", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "passenger") && !hasRole(user, "driver")) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const params = z.object({ rideId: z.string().uuid() }).safeParse(request.params);
+    const parsed = cancelRideSchema.safeParse(request.body);
+    const key = idempotencyKey(request);
+    if (!params.success || !parsed.success || !key) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.rideLifecycle.cancelRide({
+        rideId: params.data.rideId,
+        authenticatedActorId: user.userId,
+        idempotencyKey: key,
+        reason: parsed.data.reason,
+        now: new Date(),
+      });
+      return reply.code(200).send(result);
+    } catch {
+      return reply.code(409).send({ error: "ride_cancellation_rejected" });
+    }
   });
 
   app.post("/v1/rides", async (request, reply) => {
