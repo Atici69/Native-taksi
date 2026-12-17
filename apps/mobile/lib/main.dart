@@ -655,6 +655,98 @@ class _DriverStatusCard extends StatelessWidget {
   }
 }
 
+class _DriverOffersSection extends StatelessWidget {
+  const _DriverOffersSection({
+    required this.offers,
+    required this.loading,
+    required this.accepting,
+    required this.online,
+    required this.onRefresh,
+    required this.onAccept,
+  });
+
+  final List<Map<String, dynamic>> offers;
+  final bool loading;
+  final bool accepting;
+  final bool online;
+  final VoidCallback onRefresh;
+  final ValueChanged<String> onAccept;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.incomingTrips,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.refreshOffers,
+                  onPressed: loading || !online ? null : onRefresh,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            if (!online)
+              Text(l10n.goOnlineForOffers)
+            else if (loading && offers.isEmpty)
+              const Center(child: CircularProgressIndicator())
+            else if (offers.isEmpty)
+              Text(l10n.noRideOffers)
+            else
+              ...offers.map((offer) {
+                final rideId = offer['rideId']?.toString() ?? '';
+                final distance = (offer['distanceMeters'] as num?)?.round();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7F8FA),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.local_taxi_outlined, color: Color(0xFF142B45)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.rideOfferTitle,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(l10n.pickupDistance + ': ' + (distance?.toString() ?? '—') + ' m'),
+                            ],
+                          ),
+                        ),
+                        FilledButton(
+                          onPressed: accepting || rideId.isEmpty ? null : () => onAccept(rideId),
+                          child: Text(l10n.acceptRide),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MapPlaceholder extends StatefulWidget {
   const _MapPlaceholder();
 
