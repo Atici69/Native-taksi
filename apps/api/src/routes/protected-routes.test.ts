@@ -32,6 +32,7 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
       updateLocation: async (...args: unknown[]) => calls.push({ method: "location", input: args }),
     } as unknown as PostgresDriverLocationRepository,
     rideDispatch: {
+      createOffersForRide: async () => 2,
       acceptRide: async (input: unknown) => {
         calls.push({ method: "accept", input });
         return { rideId: "ride-1", driverId: `${role}-user-1`, vehicleId: "vehicle-1", status: "accepted", acceptedAt: new Date(), replayed: false };
