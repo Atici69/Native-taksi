@@ -113,7 +113,11 @@ class ModeHomePage extends StatefulWidget {
 class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver {
   late final LocationService _locationService;
   Timer? _locationTimer;
+  Timer? _offersTimer;
   bool _publishingLocation = false;
+  bool _loadingOffers = false;
+  bool _acceptingRide = false;
+  List<Map<String, dynamic>> _driverOffers = [];
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
@@ -134,6 +138,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   @override
   void dispose() {
     _locationTimer?.cancel();
+    _offersTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -362,10 +367,18 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           const Duration(seconds: 10),
           (_) => _publishDriverLocation(),
         );
+        _loadDriverOffers();
+        _offersTimer?.cancel();
+        _offersTimer = Timer.periodic(
+          const Duration(seconds: 5),
+          (_) => _loadDriverOffers(),
+        );
         _showMessage(l10n.driverOnline);
       } else {
         _locationTimer?.cancel();
         _locationTimer = null;
+        _offersTimer?.cancel();
+        _offersTimer = null;
         await widget.gateway.setDriverPresence(online: false);
         if (!mounted) return;
         setState(() => _driverOnline = false);
@@ -383,6 +396,44 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       if (mounted) _showMessage(l10n.driverAvailabilityFailed);
     } finally {
       if (mounted) setState(() => _changingPresence = false);
+    }
+  }
+
+  Future<void> _loadDriverOffers() async {
+    if (!_driverOnline || _loadingOffers || _acceptingRide) return;
+    setState(() => _loadingOffers = true);
+    try {
+      final offers = await widget.gateway.driverOffers();
+      if (mounted) setState(() => _driverOffers = offers);
+    } on ApiException {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
+    } catch (_) {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
+    } finally {
+      if (mounted) setState(() => _loadingOffers = false);
+    }
+  }
+
+  Future<void> _acceptRide(String rideId) async {
+    if (_acceptingRide) return;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() => _acceptingRide = true);
+    try {
+      await widget.gateway.acceptRide(rideId);
+      if (!mounted) return;
+      setState(() {
+        _driverOffers = [];
+        _acceptingRide = false;
+      });
+      _offersTimer?.cancel();
+      _offersTimer = null;
+      _showMessage(l10n.rideAccepted);
+    } on ApiException {
+      if (mounted) _showMessage(l10n.rideAcceptFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.rideAcceptFailed);
+    } finally {
+      if (mounted) setState(() => _acceptingRide = false);
     }
   }
 
@@ -406,6 +457,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   Future<void> _goOfflineForLocationFailure() async {
     _locationTimer?.cancel();
     _locationTimer = null;
+    _offersTimer?.cancel();
+    _offersTimer = null;
     try {
       await widget.gateway.setDriverPresence(online: false);
     } catch (_) {
