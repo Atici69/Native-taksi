@@ -22,5 +22,6 @@ flutter run
 - Runtime Turkish, English and Arabic localization with Arabic right-to-left layout.
 - Driver online/offline control is currently local UI state only.
 - Native foreground GPS permission and current-position retrieval are implemented; live map rendering and backend location streaming are not connected yet.
-- Authentication, dispatch, payments, wallet and messaging are not connected yet.
+- Backend ride lifecycle APIs cover driver arrival, ride start, participant cancellation and participant-only ride history; the mobile app is not yet wired to these endpoints.
+- Authentication, dispatch, payments, wallet and messaging are not connected to the mobile app yet.
 - The app does not calculate or emulate a certified taximeter fare. Actual fare must come from a compliant, approved taximeter / taxi financial device integration.
