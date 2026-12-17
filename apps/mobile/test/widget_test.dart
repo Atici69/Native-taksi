@@ -15,15 +15,20 @@ class FakeAuthGateway implements AuthGateway {
 
   @override
   Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
+
   @override
   Future<String?> readRefreshToken() async => null;
+
   @override
   Future<void> refreshSession() async {}
+
   @override
   Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user'};
+
   @override
   Future<String> requestOtp(String phoneE164, {required String language}) async =>
       '00000000-0000-4000-8000-000000000001';
+
   @override
   Future<void> verifyOtp({
     required String challengeId,
@@ -33,6 +38,7 @@ class FakeAuthGateway implements AuthGateway {
     receivedChallenge = challengeId;
     receivedCode = code;
   }
+
   @override
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
@@ -57,18 +63,14 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> listDriverVehicles() async => [{
-    'vehicleId': 'vehicle-1',
-    'plateNumber': '34ABC123',
-    'make': 'Toyota',
-    'model': 'Corolla',
-    'modelYear': 2022,
-    'approvalStatus': 'approved',
-    'active': true,
-  }];
+  Future<void> setLocationConsent(bool granted) async {}
 
   @override
-  Future<void> setDriverPresence({required bool online, String? vehicleId}) async {}
+  Future<void> publishDriverLocation({
+    required double latitude,
+    required double longitude,
+    required double accuracyMeters,
+  }) async {}
 
   @override
   Future<void> clearSession() async {}
