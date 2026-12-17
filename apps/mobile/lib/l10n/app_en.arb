@@ -41,6 +41,6 @@
   "locationError": "Could not get location. Try again.",
   "currentLocation": "Current location",
   "locationDisclosure": "Location permission is needed to find nearby taxis and share your position during a trip. Your location is used only while the relevant feature is active.",
-  "continue": "Continue",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "continueAction": "Continue"
 }
