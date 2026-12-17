@@ -128,8 +128,12 @@ void main() {
         if (request.url.path.endsWith('/refresh')) {
           expect(jsonDecode(request.body)['refreshToken'], 'refresh-token');
           return http.Response(jsonEncode({
-            'accessToken': 'rotated-access',
-            'refreshToken': 'rotated-refresh',
+            'user': {'id': 'user-1', 'roles': ['passenger']},
+            'tokens': {
+              'accessToken': 'rotated-access',
+              'refreshToken': 'rotated-refresh',
+              'tokenType': 'Bearer',
+            },
           }), 200);
         }
         return http.Response('', 204);
