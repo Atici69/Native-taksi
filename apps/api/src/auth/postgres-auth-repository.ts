@@ -56,6 +56,7 @@ export class PostgresAuthRepository {
     ipAddress: string;
     now: Date;
   }): Promise<OtpChallengeReceipt> {
+    if (!input.ipAddress.trim() || input.ipAddress.length > 64) throw new TypeError("A valid client IP address is required.");
     const challengeId = randomUUID();
     const challenge = createOtpChallenge({
       id: challengeId,
@@ -111,11 +112,17 @@ export class PostgresAuthRepository {
     phoneE164: string;
     code: string;
     hmacSecret: string;
+    ipAddress: string;
     now: Date;
   }): Promise<OtpLoginResult> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      if (!input.ipAddress.trim() || input.ipAddress.length > 64) throw new TypeError("A valid client IP address is required.");
+      const windowMs = 15 * 60 * 1000;
+      const windowStartedAt = new Date(Math.floor(input.now.getTime() / windowMs) * windowMs);
+      await incrementRateLimit(client, rateLimitSubjectHash(input.hmacSecret, `phone:${input.phoneE164}`), "otp_verify_phone", windowStartedAt, 10);
+      await incrementRateLimit(client, rateLimitSubjectHash(input.hmacSecret, `ip:${input.ipAddress}`), "otp_verify_ip", windowStartedAt, 30);
       const challengeResult = await client.query<{
         id: string;
         phone_e164: string;
