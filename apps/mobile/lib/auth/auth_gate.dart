@@ -13,6 +13,10 @@ abstract interface class AuthGateway {
     required String phoneE164,
     required String code,
   });
+  Future<Map<String, dynamic>> requestRide({
+    required double pickupLatitude,
+    required double pickupLongitude,
+  });
   Future<void> clearSession();
 }
 
@@ -51,6 +55,16 @@ class TagApiAuthGateway implements AuthGateway {
         challengeId: challengeId,
         phoneE164: phoneE164,
         code: code,
+      );
+
+  @override
+  Future<Map<String, dynamic>> requestRide({
+    required double pickupLatitude,
+    required double pickupLongitude,
+  }) =>
+      client.requestRide(
+        pickupLatitude: pickupLatitude,
+        pickupLongitude: pickupLongitude,
       );
 
   @override
