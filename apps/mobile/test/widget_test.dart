@@ -434,12 +434,21 @@ void main() {
     expect(find.text('Yolcu hizmet bedeli ayarları'), findsOneWidget);
     expect(find.textContaining('tahsilat henüz bu ekrana bağlı değildir'), findsOneWidget);
 
+    final feeSwitch = find.byType(Switch);
+    await tester.ensureVisible(feeSwitch);
+    await tester.pump();
+    await tester.tap(feeSwitch);
+    await tester.pump();
+
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '25,00');
     await tester.enterText(fields.at(1), '20');
     await tester.enterText(fields.at(2), 'Yönetim onayı');
-    await tester.tap(find.byType(Switch));
-    await tester.tap(find.text('Ayarları kaydet'));
+
+    final saveButton = find.text('Ayarları kaydet');
+    await tester.ensureVisible(saveButton);
+    await tester.pump();
+    await tester.tap(saveButton);
     await tester.pumpAndSettle();
 
     expect(gateway.passengerServiceFeeEnabled, isTrue);
