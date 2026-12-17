@@ -1,0 +1,57 @@
+import type { Pool } from "pg";
+import type { PlatformRole } from "../access/authorization.js";
+
+export interface ProvisionedWalletAccount {
+  accountId: string;
+  accountKind: "driver_available" | "dealer_clearing";
+  currency: "TRY";
+}
+
+export class PostgresWalletAccountProvisioningRepository {
+  constructor(private readonly pool: Pool) {}
+
+  async ensureOwnWalletAccounts(authenticatedUserId: string): Promise<ProvisionedWalletAccount[]> {
+    if (!authenticatedUserId.trim()) throw new TypeError("Authenticated user identity is required.");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const roleResult = await client.query<{ role: PlatformRole }>(
+        "SELECT role::text AS role FROM user_roles WHERE user_id = $1 AND role IN ('driver', 'dealer') ORDER BY role",
+        [authenticatedUserId],
+      );
+      const roles = new Set(roleResult.rows.map((row) => row.role));
+      const accountKinds: Array<"driver_available" | "dealer_clearing"> = [];
+      if (roles.has("driver")) accountKinds.push("driver_available");
+      if (roles.has("dealer")) accountKinds.push("dealer_clearing");
+      if (accountKinds.length === 0) {
+        throw new Error("Only an approved driver or dealer account can have an operational wallet.");
+      }
+
+      const accounts: ProvisionedWalletAccount[] = [];
+      for (const kind of accountKinds) {
+        const prefix = kind === "driver_available" ? "driver" : "dealer";
+        const result = await client.query<{ id: string; account_kind: "driver_available" | "dealer_clearing" }>(
+          "INSERT INTO wallet_accounts (owner_user_id, account_kind, account_code, currency, is_active) VALUES ($1, $2, $3, 'TRY', true) ON CONFLICT DO NOTHING RETURNING id::text, account_kind::text",
+          [authenticatedUserId, kind, `${prefix}:${authenticatedUserId}`],
+        );
+        let row = result.rows[0];
+        if (!row) {
+          const existing = await client.query<{ id: string; account_kind: "driver_available" | "dealer_clearing" }>(
+            "SELECT id::text, account_kind::text FROM wallet_accounts WHERE owner_user_id = $1 AND account_kind = $2",
+            [authenticatedUserId, kind],
+          );
+          row = existing.rows[0];
+        }
+        if (!row || row.account_kind !== kind) throw new Error("Wallet account could not be provisioned.");
+        accounts.push({ accountId: row.id, accountKind: row.account_kind, currency: "TRY" });
+      }
+      await client.query("COMMIT");
+      return accounts;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+}
