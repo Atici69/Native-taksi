@@ -1,4 +1,6 @@
 // ignore_for_file: deprecated_member_use
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'auth/auth_gate.dart';
 import 'data/tag_api_client.dart';
@@ -104,8 +106,11 @@ class ModeHomePage extends StatefulWidget {
   State<ModeHomePage> createState() => _ModeHomePageState();
 }
 
-class _ModeHomePageState extends State<ModeHomePage> {
+class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver {
   final LocationService _locationService = LocationService(GeolocatorGateway());
+  Timer? _locationTimer;
+  bool _publishingLocation = false;
+  bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
   bool _requestingTaxi = false;
@@ -114,6 +119,26 @@ class _ModeHomePageState extends State<ModeHomePage> {
   String? _selectedVehicleId;
 
   bool get _isDriver => _mode == AppMode.driver;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    _locationTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _driverOnline) {
+      _goOfflineForBackground();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +220,7 @@ class _ModeHomePageState extends State<ModeHomePage> {
             if (_isDriver) ...[
               _DriverStatusCard(
                 online: _driverOnline,
-                loadingVehicles: _loadingVehicles,
+                loadingVehicles: _loadingVehicles || _changingPresence,
                 vehicles: _driverVehicles
                     .where((vehicle) => vehicle['approvalStatus'] == 'approved')
                     .toList(growable: false),
@@ -286,22 +311,118 @@ class _ModeHomePageState extends State<ModeHomePage> {
 
   Future<void> _changeDriverPresence(bool online) async {
     final l10n = AppLocalizations.of(context)!;
+    if (_changingPresence) return;
     if (online && _selectedVehicleId == null) {
       _showMessage(l10n.vehicleApprovalRequired);
       return;
     }
+
+    setState(() => _changingPresence = true);
     try {
-      await widget.gateway.setDriverPresence(
-        online: online,
-        vehicleId: online ? _selectedVehicleId : null,
-      );
-      if (!mounted) return;
-      setState(() => _driverOnline = online);
-      _showMessage(online ? l10n.driverOnline : l10n.driverOffline);
+      if (online) {
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(l10n.driverLocationConsentTitle),
+            content: Text(l10n.locationDisclosure),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.continueAction),
+              ),
+            ],
+          ),
+        );
+        if (accepted != true || !mounted) return;
+
+        final position = await _locationService.getCurrentPosition();
+        await widget.gateway.setLocationConsent(true);
+        await widget.gateway.publishDriverLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          accuracyMeters: position.accuracyMeters,
+        );
+        await widget.gateway.setDriverPresence(
+          online: true,
+          vehicleId: _selectedVehicleId,
+        );
+        if (!mounted) return;
+        setState(() => _driverOnline = true);
+        _locationTimer?.cancel();
+        _locationTimer = Timer.periodic(
+          const Duration(seconds: 10),
+          (_) => _publishDriverLocation(),
+        );
+        _showMessage(l10n.driverOnline);
+      } else {
+        _locationTimer?.cancel();
+        _locationTimer = null;
+        await widget.gateway.setDriverPresence(online: false);
+        if (!mounted) return;
+        setState(() => _driverOnline = false);
+        _showMessage(l10n.driverOffline);
+      }
+    } on LocationServiceException catch (error) {
+      if (mounted) {
+        _showMessage(error.message.contains('disabled')
+            ? l10n.locationServiceDisabled
+            : l10n.locationPermissionDenied);
+      }
     } on ApiException {
       if (mounted) _showMessage(l10n.driverAvailabilityFailed);
     } catch (_) {
       if (mounted) _showMessage(l10n.driverAvailabilityFailed);
+    } finally {
+      if (mounted) setState(() => _changingPresence = false);
+    }
+  }
+
+  Future<void> _publishDriverLocation() async {
+    if (!_driverOnline || _publishingLocation) return;
+    _publishingLocation = true;
+    try {
+      final position = await _locationService.getCurrentPosition();
+      await widget.gateway.publishDriverLocation(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        accuracyMeters: position.accuracyMeters,
+      );
+    } catch (_) {
+      await _goOfflineForLocationFailure();
+    } finally {
+      _publishingLocation = false;
+    }
+  }
+
+  Future<void> _goOfflineForLocationFailure() async {
+    _locationTimer?.cancel();
+    _locationTimer = null;
+    try {
+      await widget.gateway.setDriverPresence(online: false);
+    } catch (_) {
+      // The server-side location lease expires independently if offline cannot be sent.
+    }
+    if (mounted) {
+      setState(() => _driverOnline = false);
+      _showMessage(AppLocalizations.of(context)!.driverLocationLost);
+    }
+  }
+
+  Future<void> _goOfflineForBackground() async {
+    _locationTimer?.cancel();
+    _locationTimer = null;
+    try {
+      await widget.gateway.setDriverPresence(online: false);
+    } catch (_) {
+      // The server-side location lease expires independently if offline cannot be sent.
+    }
+    if (mounted) {
+      setState(() => _driverOnline = false);
+      _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
     }
   }
 
