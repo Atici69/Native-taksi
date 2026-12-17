@@ -177,7 +177,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
 
   @override
   void dispose() {
-    _locationSubscription?.cancel();
+    final locationSubscription = _locationSubscription;
+    if (locationSubscription != null) unawaited(locationSubscription.cancel());
     _offersTimer?.cancel();
     _passengerRideTimer?.cancel();
     _notificationsTimer?.cancel();
