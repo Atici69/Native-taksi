@@ -29,6 +29,12 @@ void main() {
   runApp(TagTaksiApp(authGateway: authGateway));
 }
 
+String formatTryMinor(int amountMinor) {
+  final lira = amountMinor ~/ 100;
+  final kurus = (amountMinor % 100).toString().padLeft(2, '0');
+  return '$lira,$kurus ₺';
+}
+
 enum AppMode { passenger, driver }
 
 class TagTaksiApp extends StatefulWidget {
