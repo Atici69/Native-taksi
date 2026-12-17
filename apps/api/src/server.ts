@@ -11,6 +11,7 @@ import { PostgresWalletAccountProvisioningRepository } from "./wallet/postgres-a
 import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
 import { PostgresTariffRepository } from "./tariff/postgres-tariff-repository.js";
 import { PostgresRideMessagingRepository } from "./messaging/postgres-ride-messaging-repository.js";
+import { HttpTranslationProvider } from "./messaging/http-translation-provider.js";
 import { PostgresDriverOnboardingRepository } from "./identity/driver-onboarding.js";
 import { PostgresDealerWalletRepository } from "./wallet/postgres-dealer-wallet-repository.js";
 import { PostgresRideLifecycleRepository } from "./rides/postgres-ride-lifecycle-repository.js";
@@ -21,6 +22,12 @@ const pool = config.DATABASE_URL
   : undefined;
 
 const authRepository = pool ? new PostgresAuthRepository(pool) : undefined;
+const translationProvider = config.TRANSLATION_API_URL && config.TRANSLATION_API_TOKEN
+  ? new HttpTranslationProvider({
+      endpoint: config.TRANSLATION_API_URL,
+      apiToken: config.TRANSLATION_API_TOKEN,
+    })
+  : undefined;
 const protectedRoutes = pool && authRepository
   ? {
       auth: authRepository,
@@ -32,7 +39,10 @@ const protectedRoutes = pool && authRepository
       walletProvisioning: new PostgresWalletAccountProvisioningRepository(pool),
       notifications: new PostgresNotificationRepository(pool),
       tariffs: new PostgresTariffRepository(pool),
-      messaging: { repository: new PostgresRideMessagingRepository(pool) },
+      messaging: {
+        repository: new PostgresRideMessagingRepository(pool),
+        ...(translationProvider ? { translator: translationProvider } : {}),
+      },
       driverOnboarding: new PostgresDriverOnboardingRepository(pool),
       dealerWallet: new PostgresDealerWalletRepository(pool),
       rideLifecycle: new PostgresRideLifecycleRepository(pool),
