@@ -347,6 +347,31 @@ void main() {
     client.close();
   });
 
+  test('notification inbox loads and mark-read is scoped by notification ID', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(jsonEncode({'notifications': []}), 200);
+        }
+        return http.Response('', 204);
+      }),
+    );
+
+    final inbox = await client.notifications(limit: 15);
+    await client.markNotificationRead('notification-1');
+
+    expect(inbox['notifications'], isEmpty);
+    expect(requests[0].url.path, '/v1/notifications');
+    expect(requests[0].url.queryParameters['limit'], '15');
+    expect(requests[1].method, 'POST');
+    expect(requests[1].url.path, '/v1/notifications/notification-1/read');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
