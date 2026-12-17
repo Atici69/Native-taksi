@@ -92,3 +92,12 @@ flutter run
 - Bu değerler yoksa kullanıcıya harita yapılandırmasının eksik olduğu açıkça gösterilir; sahte harita veya sahte adres üretilmez. Bu sürüm koordinat seçimini destekler; adres arama/ters geocoding ve rota çizimi henüz dahil değildir.
 
 - Sürücü çevrim içiyken son başarılı ön plan GPS koordinatı harita önizlemesinde gösterilir; konum güncellemesi geldikçe işaretçi yenilenir. Sürücü çevrim dışı olduğunda bu işaretçi temizlenir. Bu özellik arka plan konum takibi değildir.
+
+
+## Yolculuk içi mesajlaşma
+
+- Yolcu ve sürücü, backend'in aktif atanmış yolculuk için izin verdiği aşamalarda aynı mesaj ekranını açabilir.
+- Mesajlar `/v1/rides/:rideId/messages` üzerinden alınır; gönderim idempotency anahtarıyla yapılır.
+- Ekran mesaj listesini beş saniyede bir yeniler ve gönderimden sonra sunucu listesini tekrar okur.
+- Sunucu çeviri sağlayıcısı hazırsa alıcı diline çevrilmiş metin gösterilir. Çeviri bekliyor/başarısızsa orijinal metin gösterilir ve durum kullanıcıya açıkça belirtilir; uygulama sahte çeviri üretmez.
+- Bu mobil ekran gerçek API gateway'ine bağlıdır. Otomatik çeviri kalitesi ve kullanılabilirliği backend'de onaylı bir TranslationProvider yapılandırılmasına bağlıdır.
