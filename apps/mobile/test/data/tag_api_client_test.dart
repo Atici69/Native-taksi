@@ -275,6 +275,31 @@ void main() {
     client.close();
   });
 
+  test('ride messages can be loaded and sent with an idempotency key', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.method == 'GET') {
+          return http.Response(jsonEncode({'messages': []}), 200);
+        }
+        return http.Response(jsonEncode({'message': {'id': 'message-1'}}), 201);
+      }),
+    );
+
+    final messages = await client.rideMessages('ride-1');
+    await client.sendRideMessage('ride-1', 'Merhaba', idempotencyKey: 'message-001');
+
+    expect(messages['messages'], isEmpty);
+    expect(requests[0].url.path, '/v1/rides/ride-1/messages');
+    expect(requests[1].url.path, '/v1/rides/ride-1/messages');
+    expect(jsonDecode(requests[1].body), {'body': 'Merhaba'});
+    expect(requests[1].headers['idempotency-key'], 'message-001');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',

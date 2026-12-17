@@ -99,5 +99,15 @@
   "tapMapToChooseDestination": "اضغط على الخريطة لاختيار الوجهة، أو تابع دون تحديد وجهة.",
   "destination": "الوجهة",
   "continueWithoutDestination": "المتابعة دون وجهة",
-  "confirmDestination": "تأكيد الوجهة"
+  "confirmDestination": "تأكيد الوجهة",
+  "rideChat": "رسائل الرحلة",
+  "close": "إغلاق",
+  "noMessagesYet": "لا توجد رسائل بعد. يمكنك إرسال أول رسالة.",
+  "messagePlaceholder": "اكتب رسالة…",
+  "sendMessage": "إرسال الرسالة",
+  "messageSendFailed": "تعذر إرسال الرسالة. حاول مرة أخرى.",
+  "messagesLoadFailed": "تعذر تحميل الرسائل.",
+  "translationPending": "الترجمة قيد الانتظار؛ يتم عرض الرسالة الأصلية.",
+  "youLabel": "أنت",
+  "otherLabel": "الطرف الآخر"
 }

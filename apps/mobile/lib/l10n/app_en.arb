@@ -99,5 +99,15 @@
   "tapMapToChooseDestination": "Tap the map to choose a destination, or continue without one.",
   "destination": "Destination",
   "continueWithoutDestination": "Continue without destination",
-  "confirmDestination": "Confirm destination"
+  "confirmDestination": "Confirm destination",
+  "rideChat": "Ride messages",
+  "close": "Close",
+  "noMessagesYet": "No messages yet. You can send the first message.",
+  "messagePlaceholder": "Write a message…",
+  "sendMessage": "Send message",
+  "messageSendFailed": "Message could not be sent. Try again.",
+  "messagesLoadFailed": "Messages could not be loaded.",
+  "translationPending": "Translation is pending; the original message is shown.",
+  "youLabel": "You",
+  "otherLabel": "Other participant"
 }
