@@ -472,7 +472,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Yolculuk geçmişi yüklenemedi.'), findsNothing);
-    expect(find.text('Tamamlandı'), findsOneWidget);
+    expect(find.text('Yolculuk tamamlandı.'), findsOneWidget);
     await tester.tap(find.text('Tamamlandı'));
     await tester.pumpAndSettle();
 
