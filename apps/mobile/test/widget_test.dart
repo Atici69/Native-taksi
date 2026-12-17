@@ -58,6 +58,8 @@ class FakeAuthGateway implements AuthGateway {
     double? destinationLatitude,
     double? destinationLongitude,
   }) async {
+    lastLatitude = pickupLatitude;
+    lastLongitude = pickupLongitude;
     lastDestinationLatitude = destinationLatitude;
     lastDestinationLongitude = destinationLongitude;
     return {'rideId': 'test-ride'};
