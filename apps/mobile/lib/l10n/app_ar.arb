@@ -95,7 +95,7 @@
   "cancelRideRequest": "إلغاء الطلب",
   "activeRideExists": "لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة أخرى.",
   "chooseDestination": "اختر الوجهة",
-  "mapProviderNotConfigured": "لم يتم إعداد مزود الخرائط. يجب ضبط MAP_TILE_URL_TEMPLATE وMAP_ATTRIBUTION عند إنشاء التطبيق.",
+  "mapProviderNotConfigured": "لم يتم إعداد مزود الخرائط. يجب ضبط MAP_TILE_URL_TEMPLATE وMAP_USER_AGENT_PACKAGE وMAP_ATTRIBUTION عند إنشاء التطبيق.",
   "tapMapToChooseDestination": "اضغط على الخريطة لاختيار الوجهة، أو تابع دون تحديد وجهة.",
   "destination": "الوجهة",
   "continueWithoutDestination": "المتابعة دون وجهة",
