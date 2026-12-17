@@ -3,6 +3,63 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../l10n/generated/app_localizations.dart';
 
+class ConfiguredMapPreview extends StatelessWidget {
+  const ConfiguredMapPreview({
+    required this.center,
+    this.height = 190,
+    super.key,
+  });
+
+  final LatLng center;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    if (_tileUrlTemplate.trim().isEmpty || _mapUserAgentPackage.trim().isEmpty) {
+      return Container(
+        height: height,
+        width: double.infinity,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(l10n.mapProviderNotConfigured, textAlign: TextAlign.center),
+      );
+    }
+    return SizedBox(
+      height: height,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: FlutterMap(
+          options: MapOptions(initialCenter: center, initialZoom: 15),
+          children: [
+            TileLayer(
+              urlTemplate: _tileUrlTemplate,
+              userAgentPackageName: _mapUserAgentPackage,
+            ),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: center,
+                  width: 42,
+                  height: 42,
+                  child: const Icon(Icons.my_location, color: Colors.blue, size: 34),
+                ),
+              ],
+            ),
+            RichAttributionWidget(
+              attributions: [TextSourceAttribution(_mapAttribution)],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class DestinationSelection {
   const DestinationSelection({this.destination});
 
