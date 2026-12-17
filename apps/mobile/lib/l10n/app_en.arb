@@ -137,5 +137,8 @@
   "notificationsLoadFailed": "Notifications could not be loaded.",
   "notificationReadFailed": "Notification could not be marked as read.",
   "markNotificationRead": "Mark read",
-  "newRideRequestNotification": "New taxi request"
+  "newRideRequestNotification": "New taxi request",
+  "rideHistoryLoadFailed": "Ride history could not be loaded.",
+  "noRideHistory": "You do not have any rides yet.",
+  "pickupLocation": "Pickup location"
 }
