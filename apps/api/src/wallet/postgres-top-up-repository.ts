@@ -8,6 +8,11 @@ import type {
 
 interface ExistingTopUpRow {
   journal_id: string;
+  event_type: string;
+  entry_count: number;
+  dealer_debit_count: number;
+  driver_credit_count: number;
+  distinct_amount_count: number;
   dealer_id: string | null;
   driver_id: string | null;
   amount_minor: string | null;
@@ -23,6 +28,15 @@ class PostgresWalletTopUpTransaction implements WalletTopUpTransaction {
   async findTopUpByIdempotencyKey(key: string): Promise<WalletTopUpReceipt | null> {
     const result = await this.client.query<ExistingTopUpRow>(
       `SELECT j.id::text AS journal_id,
+              j.event_type,
+              count(e.id)::int AS entry_count,
+              count(*) FILTER (
+                WHERE e.direction = 'debit' AND a.account_kind = 'dealer_clearing'
+              )::int AS dealer_debit_count,
+              count(*) FILTER (
+                WHERE e.direction = 'credit' AND a.account_kind = 'driver_available'
+              )::int AS driver_credit_count,
+              count(DISTINCT e.amount_minor)::int AS distinct_amount_count,
               max(a.owner_user_id::text) FILTER (WHERE a.account_kind = 'dealer_clearing') AS dealer_id,
               max(a.owner_user_id::text) FILTER (WHERE a.account_kind = 'driver_available') AS driver_id,
               max(e.amount_minor)::text AS amount_minor,
@@ -31,13 +45,16 @@ class PostgresWalletTopUpTransaction implements WalletTopUpTransaction {
          JOIN wallet_entries e ON e.journal_id = j.id
          JOIN wallet_accounts a ON a.id = e.account_id
         WHERE j.idempotency_key = $1
-        GROUP BY j.id`,
+        GROUP BY j.id, j.event_type`,
       [key],
     );
     const row = result.rows[0];
     if (!row) return null;
-    if (!row.dealer_id || !row.driver_id || !row.amount_minor || !row.external_reference) {
-      throw new Error("Existing top-up journal is incomplete or has an invalid account mapping.");
+    if (row.event_type !== "wallet.top_up" || row.entry_count !== 2 ||
+      row.dealer_debit_count !== 1 || row.driver_credit_count !== 1 ||
+      row.distinct_amount_count !== 1 || !row.dealer_id || !row.driver_id ||
+      !row.amount_minor || !row.external_reference) {
+      throw new Error("Idempotency key belongs to a non-top-up or invalid wallet journal.");
     }
     return {
       journalId: row.journal_id,
