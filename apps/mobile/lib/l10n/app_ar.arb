@@ -56,5 +56,11 @@
   "authVerifyFailed": "تعذر التحقق من الرمز. تحقق منه وحاول مرة أخرى.",
   "apiConfigurationRequired": "عنوان خادم التطبيق غير مُعد. اضبط API_BASE_URL ثم أعد إنشاء التطبيق.",
   "rideRequestCreated": "تم إنشاء طلب سيارة الأجرة.",
-  "rideRequestFailed": "تعذر إنشاء طلب سيارة الأجرة. تحقق من موقعك واتصالك ثم حاول مرة أخرى."
+  "rideRequestFailed": "تعذر إنشاء طلب سيارة الأجرة. تحقق من موقعك واتصالك ثم حاول مرة أخرى.",
+  "vehicleSelection": "اختر مركبتك النشطة",
+  "vehicleApprovalRequired": "يلزم وجود مركبة تجارية معتمدة ونشطة للاتصال.",
+  "driverVehiclesFailed": "تعذر تحميل معلومات المركبة.",
+  "driverAvailabilityFailed": "تعذر تغيير حالة التوفر. تحقق من اعتماد المركبة ورصيد محفظة TAG.",
+  "driverOnline": "أصبحت متصلاً الآن.",
+  "driverOffline": "أصبحت غير متصل الآن."
 }
