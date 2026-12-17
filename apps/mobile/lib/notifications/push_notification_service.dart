@@ -68,41 +68,71 @@ class PushNotificationService {
   StreamSubscription<String>? _tokenSubscription;
   StreamSubscription<RemoteMessage>? _messageSubscription;
   StreamSubscription<RemoteMessage>? _openedSubscription;
+  String? _registeredToken;
+  bool _started = false;
 
   Future<void> start() async {
-    if (!_initialized || platformName == null) return;
-    final messaging = FirebaseMessaging.instance;
-    final permission = await messaging.requestPermission(
+    if (!_initialized || platformName == null || _started) return;
+    _started = true;
+    _attachListeners();
+
+    final permission = await FirebaseMessaging.instance.requestPermission(
       alert: true,
       badge: true,
       sound: true,
       provisional: false,
     );
-    if (permission.authorizationStatus == AuthorizationStatus.denied) return;
-
-    final token = await messaging.getToken();
-    if (token != null && token.isNotEmpty) {
-      _currentToken = token;
-      await onTokenRegistered(token);
-    }
-
-    _tokenSubscription = messaging.onTokenRefresh.listen((nextToken) {
-      final previousToken = _currentToken;
-      _currentToken = nextToken;
-      if (previousToken != null && previousToken != nextToken) {
-        unawaited(onTokenRevoked(previousToken).catchError((_) {}));
-      }
-      unawaited(onTokenRegistered(nextToken).catchError((_) {}));
-    });
-
-    _messageSubscription = FirebaseMessaging.onMessage.listen((_) {
-      onNotificationReceived();
-    });
-    _openedSubscription = FirebaseMessaging.onMessageOpenedApp.listen((_) {
-      onNotificationReceived();
-    });
-    final initialMessage = await messaging.getInitialMessage();
+    if (!_isAuthorized(permission.authorizationStatus)) return;
+    await refreshTokenRegistration();
+    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
     if (initialMessage != null) onNotificationReceived();
+  }
+
+  void _attachListeners() {
+    final messaging = FirebaseMessaging.instance;
+    _tokenSubscription ??= messaging.onTokenRefresh.listen((nextToken) {
+      unawaited(_registerToken(nextToken));
+    });
+    _messageSubscription ??= FirebaseMessaging.onMessage.listen((_) {
+      onNotificationReceived();
+    });
+    _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen((_) {
+      onNotificationReceived();
+    });
+  }
+
+  bool _isAuthorized(AuthorizationStatus status) =>
+      status == AuthorizationStatus.authorized ||
+      status == AuthorizationStatus.provisional;
+
+  /// Re-checks permission and token when the app returns from system settings.
+  /// This also retries iOS token registration when the APNs token was not
+  /// available during the initial launch.
+  Future<void> refreshTokenRegistration() async {
+    if (!_initialized || platformName == null || !_started) return;
+    try {
+      final settings = await FirebaseMessaging.instance.getNotificationSettings();
+      if (!_isAuthorized(settings.authorizationStatus)) return;
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) await _registerToken(token);
+    } catch (_) {
+      // A later app-resume event retries transient APNs/FCM registration errors.
+    }
+  }
+
+  Future<void> _registerToken(String token) async {
+    if (token.isEmpty || token == _registeredToken) return;
+    final previousToken = _registeredToken;
+    try {
+      await onTokenRegistered(token);
+      _registeredToken = token;
+      _currentToken = token;
+      if (previousToken != null && previousToken != token) {
+        await onTokenRevoked(previousToken).catchError((_) {});
+      }
+    } catch (_) {
+      // Keep the old registered token and allow the next refresh to retry.
+    }
   }
 
   static Future<String?> currentToken() async {
@@ -117,8 +147,12 @@ class PushNotificationService {
   }
 
   Future<void> dispose() async {
+    _started = false;
     await _tokenSubscription?.cancel();
     await _messageSubscription?.cancel();
     await _openedSubscription?.cancel();
+    _tokenSubscription = null;
+    _messageSubscription = null;
+    _openedSubscription = null;
   }
 }
