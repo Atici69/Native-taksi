@@ -15,6 +15,13 @@ export interface RideSummary {
   completedAt: Date | null;
   meterFareMinor: number | null;
   meterFareCurrency: "TRY" | null;
+  passengerServiceFee: {
+    baseMinor: number;
+    vatRateBps: number;
+    vatMinor: number;
+    totalMinor: number;
+    currency: "TRY";
+  } | null;
 }
 
 export class PostgresRideLifecycleRepository {
@@ -181,8 +188,13 @@ export class PostgresRideLifecycleRepository {
       completed_at: Date | null;
       meter_fare_minor: string | null;
       meter_fare_currency: "TRY" | null;
+      passenger_service_fee_enabled: boolean | null;
+      passenger_service_fee_base_minor: string | null;
+      passenger_service_fee_vat_rate_bps: number | null;
+      passenger_service_fee_vat_minor: string | null;
+      passenger_service_fee_total_minor: string | null;
     }>(
-      "SELECT id::text, status::text, passenger_user_id::text, driver_user_id::text, vehicle_id::text, ST_Y(pickup_location::geometry)::text AS pickup_latitude, ST_X(pickup_location::geometry)::text AS pickup_longitude, ST_Y(destination_location::geometry)::text AS destination_latitude, ST_X(destination_location::geometry)::text AS destination_longitude, requested_at, accepted_at, arrived_at, started_at, completed_at, meter_fare_minor::text, meter_fare_currency FROM rides WHERE id = $1 AND (passenger_user_id = $2 OR driver_user_id = $2)",
+      "SELECT r.id::text, r.status::text, r.passenger_user_id::text, r.driver_user_id::text, r.vehicle_id::text, ST_Y(r.pickup_location::geometry)::text AS pickup_latitude, ST_X(r.pickup_location::geometry)::text AS pickup_longitude, ST_Y(r.destination_location::geometry)::text AS destination_latitude, ST_X(r.destination_location::geometry)::text AS destination_longitude, r.requested_at, r.accepted_at, r.arrived_at, r.started_at, r.completed_at, r.meter_fare_minor::text, r.meter_fare_currency, fee.enabled AS passenger_service_fee_enabled, fee.base_minor::text AS passenger_service_fee_base_minor, fee.vat_rate_bps AS passenger_service_fee_vat_rate_bps, fee.vat_minor::text AS passenger_service_fee_vat_minor, fee.total_minor::text AS passenger_service_fee_total_minor FROM rides r LEFT JOIN ride_passenger_service_fee_snapshots fee ON fee.ride_id = r.id WHERE r.id = $1 AND (r.passenger_user_id = $2 OR r.driver_user_id = $2)",
       [rideId, authenticatedUserId],
     );
     const row = result.rows[0];
@@ -204,6 +216,15 @@ export class PostgresRideLifecycleRepository {
       completedAt: row.completed_at,
       meterFareMinor: row.meter_fare_minor === null ? null : Number(row.meter_fare_minor),
       meterFareCurrency: row.meter_fare_currency,
+      passengerServiceFee: row.passenger_service_fee_enabled === true
+        ? {
+            baseMinor: Number(row.passenger_service_fee_base_minor),
+            vatRateBps: row.passenger_service_fee_vat_rate_bps ?? 0,
+            vatMinor: Number(row.passenger_service_fee_vat_minor),
+            totalMinor: Number(row.passenger_service_fee_total_minor),
+            currency: "TRY",
+          }
+        : null,
     };
   }
 
