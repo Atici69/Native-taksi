@@ -594,6 +594,12 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   Future<void> _requestTaxi() async {
     if (_requestingTaxi) return;
     final l10n = AppLocalizations.of(context)!;
+    if (_activePassengerRideId != null &&
+        _passengerRideStatus != 'completed' &&
+        _passengerRideStatus != 'cancelled') {
+      _showMessage(l10n.activeRideExists);
+      return;
+    }
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
