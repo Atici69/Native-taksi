@@ -2,13 +2,15 @@ import Fastify, { type FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import { Pool } from "pg";
 import type { AppConfig } from "./config.js";
+import { registerAuthRoutes, type AuthRouteDependencies } from "./auth/routes.js";
 
 export interface AppDependencies {
   config: AppConfig;
   pool?: Pool;
+  auth?: AuthRouteDependencies;
 }
 
-export async function buildApp({ config, pool }: AppDependencies): Promise<FastifyInstance> {
+export async function buildApp({ config, pool, auth }: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV !== "test",
     trustProxy: false,
@@ -16,6 +18,9 @@ export async function buildApp({ config, pool }: AppDependencies): Promise<Fasti
   });
 
   await app.register(helmet);
+
+
+  if (auth) await registerAuthRoutes(app, auth);
 
   app.get("/health/live", async () => ({
     status: "ok",

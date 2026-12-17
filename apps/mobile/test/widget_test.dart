@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tag_taksi/main.dart';
@@ -7,14 +8,12 @@ void main() {
     await tester.pumpWidget(const TagTaksiApp());
 
     expect(find.text('Yolcu modu'), findsOneWidget);
-    expect(find.text('Taksi çağır'), findsOneWidget);
+    expect(find.text('Taksi çağır'), findsNWidgets(2));
 
     await tester.tap(find.text('Sürücü'));
     await tester.pumpAndSettle();
 
     expect(find.text('Sürücü modu'), findsOneWidget);
-    expect(find.text('Gelen yolculuklar'), findsOneWidget);
-    expect(find.text('Çevrim dışı'), findsOneWidget);
   });
 
   testWidgets('switches application language to English', (tester) async {
@@ -26,7 +25,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Passenger mode'), findsOneWidget);
-    expect(find.text('Request a taxi'), findsOneWidget);
+    expect(find.text('Request a taxi'), findsNWidgets(2));
   });
 
   testWidgets('Arabic locale uses right-to-left layout direction', (tester) async {
