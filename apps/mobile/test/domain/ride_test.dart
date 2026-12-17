@@ -4,7 +4,7 @@ import 'package:tag_taksi/domain/ride.dart';
 void main() {
   final startedAt = DateTime.utc(2026, 12, 17);
 
-  MeterFareSnapshot validFare() => const MeterFareSnapshot(
+  MeterFareSnapshot validFare() => MeterFareSnapshot(
         amountMinor: 12500,
         currency: 'TRY',
         deviceId: 'approved-device-01',
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('ride cannot be completed through a plain status transition', () {
-    final ride = const RideRecord(id: 'ride-2', status: RideStatus.inProgress);
+    const ride = RideRecord(id: 'ride-2', status: RideStatus.inProgress);
 
     expect(
       () => ride.transitionTo(RideStatus.completed),
@@ -34,7 +34,7 @@ void main() {
 
   test('ride cannot complete with an unverified meter reading', () {
     final ride = RideRecord(id: 'ride-3', status: RideStatus.inProgress);
-    final invalidFare = const MeterFareSnapshot(
+    final invalidFare = MeterFareSnapshot(
       amountMinor: 12500,
       currency: 'TRY',
       deviceId: 'device-01',
