@@ -55,21 +55,31 @@ export class PostgresTariffRepository {
   async createDraft(input: TariffDraftInput, authenticatedActorId: string): Promise<string> {
     this.validateDraft(input);
     if (!authenticatedActorId.trim()) throw new TypeError("Authenticated actor is required.");
-    const result = await this.pool.query<{ id: string }>(
-      "INSERT INTO tariff_versions (region_code, vehicle_class, version_label, source_reference, status, effective_from, effective_until, opening_fare_minor, per_kilometer_minor, per_minute_minor, minimum_fare_minor) VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10) RETURNING id::text",
-      [
-        input.regionCode, input.vehicleClass, input.versionLabel, input.sourceReference,
-        input.effectiveFrom, input.effectiveUntil ?? null, input.openingFareMinor,
-        input.perKilometerMinor, input.perMinuteMinor, input.minimumFareMinor,
-      ],
-    );
-    const id = result.rows[0]?.id;
-    if (!id) throw new Error("Tariff draft could not be created.");
-    await this.pool.query(
-      "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data) VALUES ($1, 'tariff.draft_created', 'tariff', $2, jsonb_build_object('regionCode', $3::text, 'vehicleClass', $4::text))",
-      [authenticatedActorId, id, input.regionCode, input.vehicleClass],
-    );
-    return id;
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query<{ id: string }>(
+        "INSERT INTO tariff_versions (region_code, vehicle_class, version_label, source_reference, status, effective_from, effective_until, opening_fare_minor, per_kilometer_minor, per_minute_minor, minimum_fare_minor) VALUES ($1, $2, $3, $4, 'draft', $5, $6, $7, $8, $9, $10) RETURNING id::text",
+        [
+          input.regionCode, input.vehicleClass, input.versionLabel, input.sourceReference,
+          input.effectiveFrom, input.effectiveUntil ?? null, input.openingFareMinor,
+          input.perKilometerMinor, input.perMinuteMinor, input.minimumFareMinor,
+        ],
+      );
+      const id = result.rows[0]?.id;
+      if (!id) throw new Error("Tariff draft could not be created.");
+      await client.query(
+        "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data) VALUES ($1, 'tariff.draft_created', 'tariff', $2, jsonb_build_object('regionCode', $3::text, 'vehicleClass', $4::text))",
+        [authenticatedActorId, id, input.regionCode, input.vehicleClass],
+      );
+      await client.query("COMMIT");
+      return id;
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async approveDraft(tariffId: string, authenticatedReviewerId: string, now: Date): Promise<void> {
