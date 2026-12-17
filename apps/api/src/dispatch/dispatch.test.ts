@@ -37,6 +37,8 @@ test("offline, unapproved, inactive-vehicle and empty-wallet drivers are exclude
     candidate({ driverId: "empty-wallet", walletBalanceMinor: 0 }),
   ], policy);
   assert.deepEqual(result, []);
+  const fractionalWallet = rankEligibleDrivers(pickup, [candidate({ walletBalanceMinor: 0.5 })], policy);
+  assert.deepEqual(fractionalWallet, []);
 });
 
 test("stale and future-dated locations are excluded", () => {
