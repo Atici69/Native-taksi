@@ -418,6 +418,47 @@ void main() {
     expect(find.text('Merhaba, geliyorum.'), findsOneWidget);
   });
 
+  testWidgets('system admin can change passenger service fee settings', (tester) async {
+    final gateway = FakeAuthGateway(userRoles: const ['system_admin']);
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    final adminButton = find.byTooltip('Yönetim');
+    expect(adminButton, findsOneWidget);
+    await tester.tap(adminButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yolcu hizmet bedeli ayarları'), findsOneWidget);
+    expect(find.textContaining('tahsilat henüz bu ekrana bağlı değildir'), findsOneWidget);
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '25,00');
+    await tester.enterText(fields.at(1), '20');
+    await tester.enterText(fields.at(2), 'Yönetim onayı');
+    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Ayarları kaydet'));
+    await tester.pumpAndSettle();
+
+    expect(gateway.passengerServiceFeeEnabled, isTrue);
+    expect(gateway.passengerServiceFeeAmountMinor, 2500);
+    expect(gateway.passengerServiceFeeVatRateBps, 2000);
+    expect(gateway.lastFeeChangeReason, 'Yönetim onayı');
+    expect(find.text('Hizmet bedeli ayarları kaydedildi.'), findsOneWidget);
+  });
+
+  testWidgets('passenger does not see the system admin fee settings action', (tester) async {
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: FakeAuthGateway(userRoles: const ['passenger']),
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Yönetim'), findsNothing);
+  });
+
   testWidgets('requires phone verification before opening the app', (tester) async {
     final gateway = FakeAuthGateway(authenticated: false);
     await tester.pumpWidget(TagTaksiApp(authGateway: gateway));
