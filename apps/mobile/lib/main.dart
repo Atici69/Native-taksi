@@ -715,6 +715,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       setState(() {
         _activePassengerRideId = rideId;
         _passengerRideStatus = 'requested';
+        _passengerMeterFareMinor = null;
+        _passengerServiceFee = null;
       });
       _passengerRideTimer?.cancel();
       _passengerRideTimer = Timer.periodic(
