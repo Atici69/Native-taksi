@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import type { TranslationProvider } from "./translation-provider.js";
+import { retryDelaySeconds } from "../notifications/outbox.js";
 
 export interface RideMessage {
   id: string;
@@ -177,6 +178,81 @@ export class PostgresRideMessagingRepository {
       translationStatus: translation?.translation_status ?? "pending",
       createdAt,
     };
+  }
+
+  async deliverPendingTranslations(
+    now: Date,
+    provider: TranslationProvider,
+    batchSize = 25,
+  ): Promise<number> {
+    if (!Number.isFinite(now.getTime()) || !Number.isInteger(batchSize) ||
+      batchSize < 1 || batchSize > 100) {
+      throw new TypeError("Translation worker batch is invalid.");
+    }
+    const client = await this.pool.connect();
+    let claimed: Array<{
+      id: string;
+      message_id: string;
+      target_language: "tr" | "en" | "ar";
+      source_language: "tr" | "en" | "ar";
+      body: string;
+      attempt_count: number;
+      max_attempts: number;
+    }>;
+    try {
+      await client.query("BEGIN");
+      const result = await client.query<{
+        id: string;
+        message_id: string;
+        target_language: "tr" | "en" | "ar";
+        source_language: "tr" | "en" | "ar";
+        body: string;
+        attempt_count: number;
+        max_attempts: number;
+      }>(
+        "WITH claimed AS (SELECT t.id FROM ride_message_translations t WHERE t.status IN ('pending', 'failed') AND t.next_attempt_at <= $1 AND (t.locked_at IS NULL OR t.locked_at < $1 - interval '5 minutes') AND t.attempt_count < t.max_attempts ORDER BY t.created_at ASC FOR UPDATE SKIP LOCKED LIMIT $2), locked AS (UPDATE ride_message_translations t SET locked_at = $1, attempt_count = t.attempt_count + 1 FROM claimed c WHERE t.id = c.id RETURNING t.id::text, t.message_id::text, t.target_language, t.attempt_count, t.max_attempts) SELECT l.id, l.message_id, l.target_language, m.source_language, m.body, l.attempt_count, l.max_attempts FROM locked l JOIN ride_messages m ON m.id = l.message_id",
+        [now, batchSize],
+      );
+      claimed = result.rows;
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    let translatedCount = 0;
+    for (const item of claimed) {
+      try {
+        const result = await provider.translate({
+          text: item.body,
+          sourceLanguage: item.source_language,
+          targetLanguage: item.target_language,
+        });
+        const translatedText = result.translatedText.trim();
+        if (!translatedText || translatedText.length > 2000 || !result.providerId.trim()) {
+          throw new Error("Translation provider response is invalid.");
+        }
+        await this.pool.query(
+          "UPDATE ride_message_translations SET status = 'ready', translated_body = $2, provider_id = $3, translated_at = $4, locked_at = NULL WHERE id = $1 AND locked_at = $4",
+          [item.id, translatedText, result.providerId, now],
+        );
+        translatedCount += 1;
+      } catch {
+        const exhausted = item.attempt_count >= item.max_attempts;
+        const nextAttempt = new Date(now.getTime() +
+          retryDelaySeconds(item.attempt_count) * 1000);
+        await this.pool.query(
+          "UPDATE ride_message_translations SET status = 'failed', locked_at = NULL, next_attempt_at = $2 WHERE id = $1 AND locked_at = $3",
+          [item.id, nextAttempt, now],
+        );
+        if (exhausted) {
+          // The attempt counter prevents any further claims after the configured limit.
+        }
+      }
+    }
+    return translatedCount;
   }
 
   async getMessages(input: {
