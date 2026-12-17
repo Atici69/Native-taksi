@@ -128,3 +128,16 @@ test("only the driver's own approved vehicle can be activated", async () => {
   await new PostgresDriverOnboardingRepository(pool).activateOwnVehicle("driver-1", "vehicle-1", now);
   assert.ok(calls.some((sql) => sql.includes("UPDATE vehicles SET is_active = true")));
 });
+
+test("repeated document finalization returns the existing document without duplicate metadata", async () => {
+  const { pool, calls } = fakePool({ existingApplication: true, intentStatus: "finalized" });
+  const id = await new PostgresDriverOnboardingRepository(pool).finalizeDocumentUpload({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    objectKey: "drivers/driver-1/identity/file-01",
+    now,
+    storage,
+  });
+  assert.equal(id, "document-1");
+  assert.ok(!calls.some((sql) => sql.includes("INSERT INTO driver_application_documents")));
+});
