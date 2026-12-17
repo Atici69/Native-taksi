@@ -8,7 +8,7 @@ function fakePool(options: {
   activeRideRows?: number;
   insertRows?: number;
 } = {}) {
-  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const calls: Array<{ sql: string; params: unknown[] | undefined }> = [];
   const client = {
     query: async (sql: string, params?: unknown[]) => {
       calls.push({ sql, params });
