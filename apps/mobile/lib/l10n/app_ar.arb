@@ -65,5 +65,8 @@
   "driverOffline": "أصبحت غير متصل الآن.",
   "driverLocationConsentTitle": "مشاركة موقع السائق",
   "driverLocationLost": "تعذر تحديث الموقع. تم تحويلك إلى وضع عدم الاتصال حفاظًا على السلامة.",
-  "driverBackgroundOffline": "تم تحويلك إلى وضع عدم الاتصال لأن التطبيق انتقل إلى الخلفية."
+  "driverBackgroundOffline": "تم تحويلك إلى وضع عدم الاتصال لأن التطبيق انتقل إلى الخلفية.",
+  "walletBalance": "رصيد محفظة TAG",
+  "walletBalanceRequired": "يلزم وجود رصيد موجب في محفظة TAG للاتصال. تواصل مع الوكيل المعتمد.",
+  "walletLoadFailed": "تعذر تحميل رصيد محفظة TAG."
 }
