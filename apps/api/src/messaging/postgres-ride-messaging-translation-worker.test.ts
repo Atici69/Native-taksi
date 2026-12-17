@@ -79,7 +79,7 @@ test("translation worker stops retrying after the configured attempt limit", asy
   await new PostgresRideMessagingRepository(pool).deliverPendingTranslations(now, provider);
   const update = poolCalls.find((call) => call.sql.includes("status = 'failed'"));
   assert.ok(update);
-  assert.equal((update?.values?.[1] as Date).getTime(), now.getTime() + 3600_000);
+  assert.equal((update?.values?.[1] as Date).getTime(), now.getTime() + 240_000);
 });
 
 test("translation worker validates batch bounds", async () => {
