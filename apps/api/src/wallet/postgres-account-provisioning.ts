@@ -16,7 +16,7 @@ export class PostgresWalletAccountProvisioningRepository {
     try {
       await client.query("BEGIN");
       const roleResult = await client.query<{ role: PlatformRole }>(
-        "SELECT role::text AS role FROM user_roles WHERE user_id = $1 AND role IN ('driver', 'dealer') ORDER BY role",
+        "SELECT ur.role::text AS role FROM user_roles ur WHERE ur.user_id = $1 AND (ur.role = 'dealer' OR (ur.role = 'driver' AND EXISTS (SELECT 1 FROM driver_applications da WHERE da.user_id = ur.user_id AND da.status = 'approved'))) ORDER BY ur.role",
         [authenticatedUserId],
       );
       const roles = new Set(roleResult.rows.map((row) => row.role));
