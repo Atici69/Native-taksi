@@ -577,6 +577,31 @@ void main() {
     expect(find.byTooltip('Yönetim'), findsNothing);
   });
 
+  testWidgets('driver remains online when app enters background with location stream active', (tester) async {
+    final authGateway = FakeAuthGateway();
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: authGateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sürücü'));
+    await tester.pumpAndSettle();
+    final onlineSwitch = find.byType(Switch);
+    await tester.ensureVisible(onlineSwitch);
+    await tester.pump();
+    await tester.tap(onlineSwitch);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Devam et'));
+    await tester.pumpAndSettle();
+
+    expect(authGateway.lastOnline, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+
+    expect(authGateway.lastOnline, isTrue);
+  });
+
   testWidgets('driver cannot go online without always-on location permission', (tester) async {
     final gateway = FakeLocationGateway(permission: LocationPermissionState.whileInUse);
     final authGateway = FakeAuthGateway();
