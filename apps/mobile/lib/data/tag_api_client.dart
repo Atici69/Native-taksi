@@ -192,8 +192,10 @@ class TagApiClient {
     double? destinationLongitude,
     String? idempotencyKey,
   }) {
-    final destinationProvided =
-        destinationLatitude != null && destinationLongitude != null;
+    if ((destinationLatitude == null) != (destinationLongitude == null)) {
+      throw ArgumentError("Both destination coordinates must be supplied together.");
+    }
+    final destinationProvided = destinationLatitude != null && destinationLongitude != null;
     return _request(
       'POST',
       '/v1/rides',
@@ -333,8 +335,13 @@ class TagApiClient {
   Future<Map<String, dynamic>> walletLedger({
     required String accountKind,
     int limit = 50,
-  }) =>
-      _request('GET', '/v1/wallet/ledger?accountKind=$accountKind&limit=$limit');
+  }) {
+    if (!const {'driver_available', 'dealer_clearing'}.contains(accountKind) ||
+        limit < 1 || limit > 100) {
+      throw ArgumentError('Wallet ledger query is invalid.');
+    }
+    return _request('GET', '/v1/wallet/ledger?accountKind=$accountKind&limit=$limit');
+  }
 
   Future<Map<String, dynamic>> createDriverApplication() =>
       _request('POST', '/v1/driver/applications', body: const {});
