@@ -12,8 +12,8 @@ export class HttpSmsOtpProvider implements SmsOtpProvider {
     private readonly fetcher: SmsFetch = fetch,
   ) {
     this.endpoint = new URL(endpoint);
-    if (this.endpoint.protocol !== "https:") {
-      throw new TypeError("SMS OTP endpoint must use HTTPS.");
+    if (this.endpoint.protocol !== "https:" || this.endpoint.username || this.endpoint.password) {
+      throw new TypeError("SMS OTP endpoint must use HTTPS and must not embed credentials.");
     }
     if (apiKey.trim().length < 16) {
       throw new TypeError("SMS OTP API key is not configured.");
@@ -29,6 +29,7 @@ export class HttpSmsOtpProvider implements SmsOtpProvider {
     try {
       const response = await this.fetcher(this.endpoint, {
         method: "POST",
+        redirect: "error",
         headers: {
           authorization: `Bearer ${this.apiKey}`,
           "content-type": "application/json",
