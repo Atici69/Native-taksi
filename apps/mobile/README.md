@@ -88,7 +88,7 @@ flutter run
 - Yolcu çağrı akışında cihaz GPS'i alım noktası olarak kullanılır; kullanıcı isterse haritaya dokunarak ayrı bir varış koordinatı seçebilir.
 - Varış koordinatı seçilmezse çağrı mevcut backend sözleşmesine uygun biçimde yalnızca alım koordinatıyla gönderilir.
 - Harita, FlutterMap/latlong2 ile yerel Flutter bileşeni olarak çizilir; WebView kullanılmaz.
-- Harita döşemeleri kendiliğinden üçüncü taraf sunucudan çekilmez. Derleme sırasında lisans ve kullanım şartları TAG Taksi tarafından onaylanmış bir sağlayıcı için `MAP_TILE_URL_TEMPLATE`, gerçek Android/iOS uygulama kimliği olan `MAP_USER_AGENT_PACKAGE` ve `MAP_ATTRIBUTION` verilmelidir.
+- Harita döşemeleri kendiliğinden üçüncü taraf sunucudan çekilmez. Derleme sırasında lisans ve kullanım şartları TAG Taksi tarafından onaylanmış bir sağlayıcı için HTTPS `MAP_TILE_URL_TEMPLATE`, gerçek Android/iOS uygulama kimliği olan `MAP_USER_AGENT_PACKAGE` ve o sağlayıcıya ait doğru `MAP_ATTRIBUTION` verilmelidir. Eksik veya HTTPS olmayan ayarlarda harita yüklenmez.
 - Bu değerler yoksa kullanıcıya harita yapılandırmasının eksik olduğu açıkça gösterilir; sahte harita veya sahte adres üretilmez. Bu sürüm koordinat seçimini destekler; adres arama/ters geocoding ve rota çizimi henüz dahil değildir.
 
 - Sürücü çevrim içiyken son başarılı ön plan GPS koordinatı harita önizlemesinde gösterilir; konum güncellemesi geldikçe işaretçi yenilenir. Sürücü çevrim dışı olduğunda bu işaretçi temizlenir. Bu özellik arka plan konum takibi değildir.
