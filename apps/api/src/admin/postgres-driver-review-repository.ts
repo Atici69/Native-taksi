@@ -185,7 +185,7 @@ export class PostgresDriverReviewRepository {
       }
       const nextStatus = input.decision === "approve" ? "approved" : "rejected";
       await client.query(
-        "UPDATE vehicles SET approval_status = $2, reviewed_by = $3, reviewed_at = $4, review_note = $5, is_active = CASE WHEN $2 = 'rejected' THEN false ELSE is_active END WHERE id = $1",
+        "UPDATE vehicles v SET approval_status = $2, reviewed_by = $3, reviewed_at = $4, review_note = $5, is_active = CASE WHEN $2 = 'rejected' THEN false WHEN NOT EXISTS (SELECT 1 FROM vehicles other WHERE other.driver_user_id = v.driver_user_id AND other.is_active = true AND other.approval_status = 'approved' AND other.id <> v.id) THEN true ELSE v.is_active END WHERE v.id = $1",
         [input.vehicleId, nextStatus, input.authenticatedReviewerId, input.now, note ?? null],
       );
       await client.query(
