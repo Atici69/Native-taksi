@@ -105,6 +105,28 @@ class FakeAuthGateway implements AuthGateway {
     'ride': {'rideId': rideId, 'status': 'requested'},
   };
 
+  final List<Map<String, dynamic>> testMessages = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> rideMessages(String rideId) async =>
+      List<Map<String, dynamic>>.from(testMessages);
+
+  @override
+  Future<void> sendRideMessage(String rideId, String body) async {
+    testMessages.add({
+      'id': 'message-${testMessages.length + 1}',
+      'rideId': rideId,
+      'senderUserId': 'test-user',
+      'recipientUserId': 'other-user',
+      'originalBody': body,
+      'displayedBody': body,
+      'sourceLanguage': 'tr',
+      'targetLanguage': 'tr',
+      'translationStatus': 'ready',
+      'createdAt': DateTime.utc(2026, 12, 18),
+    });
+  }
+
   @override
   Future<void> cancelRide(String rideId, {required String reason}) async {
     cancelledRideId = rideId;
