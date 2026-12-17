@@ -66,3 +66,10 @@ flutter run
 - Bakiye ekranda TRY olarak gösterilir.
 - Bakiye sıfır veya negatifse uygulama çevrim içi olma isteğini göndermeden önce sürücüyü bilgilendirir; sunucu tarafındaki bakiye kontrolü de aynen uygulanır.
 - Bu ekran bakiye görüntüler; bayi yükleme/ödeme işlemi değildir.
+
+
+## Sürücü TAG Cüzdan hareketleri
+
+- Sürücü bakiyesi ve son beş defter hareketi ayrı API istekleriyle okunur.
+- Hareketlerde işlem türü, borç/alacak yönü ve kuruş bazlı tutar gösterilir.
+- Hareket geçmişi yüklenemezse bakiye kartı yine gösterilir; eksik geçmiş sahte veriyle doldurulmaz.
