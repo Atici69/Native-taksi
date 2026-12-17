@@ -41,6 +41,20 @@ jobs:
             flutter create --platforms=android,ios --org com.tagtaksi --project-name tag_taksi --no-pub .
           fi
 
+      - name: Configure iOS location usage disclosure
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          path = "ios/Runner/Info.plist"
+          with open(path, "rb") as source:
+              data = plistlib.load(source)
+          data["NSLocationWhenInUseUsageDescription"] = (
+              "TAG Taksi uses your location to find nearby taxis and support active trips."
+          )
+          with open(path, "wb") as target:
+              plistlib.dump(data, target)
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
