@@ -65,5 +65,14 @@
   "driverOffline": "You are now offline.",
   "driverLocationConsentTitle": "Driver location sharing",
   "driverLocationLost": "Location could not be updated. You were switched offline for safety.",
-  "driverBackgroundOffline": "You were switched offline because the app moved to the background."
+  "driverBackgroundOffline": "You were switched offline because the app moved to the background.",
+  "refreshOffers": "Refresh",
+  "goOnlineForOffers": "Go online to see incoming ride requests.",
+  "noRideOffers": "There are no new ride requests right now.",
+  "rideOfferTitle": "New ride request",
+  "pickupDistance": "Distance to pickup",
+  "acceptRide": "Accept",
+  "rideAccepted": "You accepted the ride request.",
+  "rideAcceptFailed": "The ride could not be accepted. It may have expired or been assigned to another driver.",
+  "driverOffersFailed": "Incoming ride requests could not be loaded."
 }
