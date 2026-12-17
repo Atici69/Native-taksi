@@ -308,7 +308,7 @@ class _MapPlaceholderState extends State<_MapPlaceholder> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.continue),
+            child: Text(l10n.continueAction),
           ),
         ],
       ),
