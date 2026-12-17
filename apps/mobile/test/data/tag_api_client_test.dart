@@ -300,6 +300,53 @@ void main() {
     client.close();
   });
 
+  test('admin passenger service fee settings use protected GET and PATCH endpoints', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(jsonEncode({
+          'settings': {
+            'enabled': true,
+            'amountMinor': 2000,
+            'vatRateBps': 2000,
+            'version': 2,
+          },
+          'preview': {
+            'enabled': true,
+            'baseMinor': 2000,
+            'vatRateBps': 2000,
+            'vatMinor': 400,
+            'totalMinor': 2400,
+            'currency': 'TRY',
+          },
+        }), 200);
+      }),
+    );
+
+    await client.passengerServiceFeeSettings();
+    await client.updatePassengerServiceFeeSettings(
+      enabled: true,
+      amountMinor: 2000,
+      vatRateBps: 2000,
+      reason: 'approved configuration',
+    );
+
+    expect(requests[0].method, 'GET');
+    expect(requests[0].url.path, '/v1/admin/passenger-service-fee');
+    expect(requests[1].method, 'PATCH');
+    expect(requests[1].url.path, '/v1/admin/passenger-service-fee');
+    expect(jsonDecode(requests[1].body), {
+      'enabled': true,
+      'amountMinor': 2000,
+      'vatRateBps': 2000,
+      'reason': 'approved configuration',
+    });
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
