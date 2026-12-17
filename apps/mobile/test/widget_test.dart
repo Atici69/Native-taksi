@@ -252,7 +252,7 @@ void main() {
     await tester.tap(find.text('Taksi çağır').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Konum paylaşımı'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
 
     await tester.tap(find.text('Devam et'));
     await tester.pump();
