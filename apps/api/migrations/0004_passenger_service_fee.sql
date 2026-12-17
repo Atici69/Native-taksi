@@ -1,3 +1,10 @@
+-- Ensure the platform role enum can represent privileged operators.
+ALTER TYPE app_role ADD VALUE IF NOT EXISTS 'dealer';
+ALTER TYPE app_role ADD VALUE IF NOT EXISTS 'support';
+ALTER TYPE app_role ADD VALUE IF NOT EXISTS 'operations';
+ALTER TYPE app_role ADD VALUE IF NOT EXISTS 'finance';
+ALTER TYPE app_role ADD VALUE IF NOT EXISTS 'system_admin';
+
 -- Independent, default-disabled passenger service fee configuration and immutable ride snapshot.
 CREATE TABLE passenger_service_fee_settings (
   singleton_id smallint PRIMARY KEY DEFAULT 1 CHECK (singleton_id = 1),
