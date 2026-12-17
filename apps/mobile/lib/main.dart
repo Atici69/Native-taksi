@@ -6,6 +6,7 @@ import 'auth/auth_gate.dart';
 import 'data/tag_api_client.dart';
 import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'map/destination_picker.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -622,9 +623,17 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     setState(() => _requestingTaxi = true);
     try {
       final position = await _locationService.getCurrentPosition();
+      final destination = await showDestinationPicker(
+        context: context,
+        pickupLatitude: position.latitude,
+        pickupLongitude: position.longitude,
+      );
+      if (destination == null || !mounted) return;
       final result = await widget.gateway.requestRide(
         pickupLatitude: position.latitude,
         pickupLongitude: position.longitude,
+        destinationLatitude: destination.destination?.latitude,
+        destinationLongitude: destination.destination?.longitude,
       );
       if (!mounted) return;
       final rideId = result['rideId']?.toString();
