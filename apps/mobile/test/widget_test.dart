@@ -32,6 +32,12 @@ class FakeAuthGateway implements AuthGateway {
     receivedCode = code;
   }
   @override
+  Future<Map<String, dynamic>> requestRide({
+    required double pickupLatitude,
+    required double pickupLongitude,
+  }) async => {'rideId': 'test-ride'};
+
+  @override
   Future<void> clearSession() async {}
 }
 

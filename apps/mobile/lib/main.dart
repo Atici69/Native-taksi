@@ -81,15 +81,23 @@ class _TagTaksiAppState extends State<TagTaksiApp> {
           : AuthGate(
               gateway: widget.authGateway!,
               onLocaleChanged: _changeLocale,
-              authenticatedBuilder: (_) => ModeHomePage(onLocaleChanged: _changeLocale),
+              authenticatedBuilder: (_) => ModeHomePage(
+                gateway: widget.authGateway!,
+                onLocaleChanged: _changeLocale,
+              ),
             ),
     );
   }
 }
 
 class ModeHomePage extends StatefulWidget {
-  const ModeHomePage({required this.onLocaleChanged, super.key});
+  const ModeHomePage({
+    required this.gateway,
+    required this.onLocaleChanged,
+    super.key,
+  });
 
+  final AuthGateway gateway;
   final ValueChanged<Locale> onLocaleChanged;
 
   @override
@@ -97,8 +105,10 @@ class ModeHomePage extends StatefulWidget {
 }
 
 class _ModeHomePageState extends State<ModeHomePage> {
+  final LocationService _locationService = LocationService(GeolocatorGateway());
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
+  bool _requestingTaxi = false;
 
   bool get _isDriver => _mode == AppMode.driver;
 
@@ -199,7 +209,7 @@ class _ModeHomePageState extends State<ModeHomePage> {
                 title: l10n.callTaxi,
                 subtitle: l10n.callTaxiSubtitle,
                 action: l10n.callTaxi,
-                onTap: () => _showMessage(l10n.locationPending),
+                onTap: () { _requestTaxi(); },
               ),
             const SizedBox(height: 12),
             _ActionCard(
@@ -232,6 +242,56 @@ class _ModeHomePageState extends State<ModeHomePage> {
         },
       ),
     );
+  }
+
+  Future<void> _requestTaxi() async {
+    if (_requestingTaxi) return;
+    final l10n = AppLocalizations.of(context)!;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.callTaxi),
+        content: Text(l10n.locationDisclosure),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.continueAction),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+
+    setState(() => _requestingTaxi = true);
+    try {
+      final position = await _locationService.getCurrentPosition();
+      final result = await widget.gateway.requestRide(
+        pickupLatitude: position.latitude,
+        pickupLongitude: position.longitude,
+      );
+      if (!mounted) return;
+      final rideId = result['rideId']?.toString();
+      _showMessage(rideId == null
+          ? l10n.rideRequestCreated
+          : '${l10n.rideRequestCreated} ($rideId)');
+    } on LocationServiceException catch (error) {
+      if (!mounted) return;
+      _showMessage(error.message.contains('disabled')
+          ? l10n.locationServiceDisabled
+          : l10n.locationPermissionDenied);
+    } on ApiException {
+      if (!mounted) return;
+      _showMessage(l10n.rideRequestFailed);
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage(l10n.rideRequestFailed);
+    } finally {
+      if (mounted) setState(() => _requestingTaxi = false);
+    }
   }
 
   void _showMessage(String message) {
