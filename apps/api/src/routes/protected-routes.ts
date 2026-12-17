@@ -129,7 +129,8 @@ export async function registerProtectedRoutes(
     try {
       const result = await dependencies.rideRequests.createRideRequest({
         authenticatedPassengerId: user.userId,
-        ...parsed.data,
+        pickup: parsed.data.pickup,
+        ...(parsed.data.destination ? { destination: parsed.data.destination } : {}),
         idempotencyKey: key,
         now: new Date(),
       });
@@ -157,7 +158,7 @@ export async function registerProtectedRoutes(
         idempotencyKey: key,
         now: new Date(),
       });
-      return reply.code(result.replayed ? 200 : 200).send(result);
+      return reply.code(200).send(result);
     } catch {
       return reply.code(409).send({ error: "ride_acceptance_rejected" });
     }
@@ -263,7 +264,8 @@ export async function registerProtectedRoutes(
       const result = await dependencies.driverReviews.reviewApplication({
         applicationId: params.data.applicationId,
         authenticatedReviewerId: user.userId,
-        ...parsed.data,
+        decision: parsed.data.decision,
+        ...(parsed.data.note !== undefined ? { note: parsed.data.note } : {}),
         now: new Date(),
       });
       return reply.code(200).send(result);
@@ -283,7 +285,8 @@ export async function registerProtectedRoutes(
       await dependencies.driverReviews.reviewDocument({
         documentId: params.data.documentId,
         authenticatedReviewerId: user.userId,
-        ...parsed.data,
+        decision: parsed.data.decision,
+        ...(parsed.data.rejectionReason !== undefined ? { rejectionReason: parsed.data.rejectionReason } : {}),
         now: new Date(),
       });
       return reply.code(204).send();
