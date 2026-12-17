@@ -1,0 +1,150 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:tag_taksi/data/tag_api_client.dart';
+
+class FakeTokenStore implements SessionTokenStore {
+  String? access = 'access-token';
+  String? refresh = 'refresh-token';
+  bool cleared = false;
+
+  @override
+  Future<String?> readAccessToken() async => access;
+
+  @override
+  Future<String?> readRefreshToken() async => refresh;
+
+  @override
+  Future<void> writeTokens({required String accessToken, required String refreshToken}) async {
+    access = accessToken;
+    refresh = refreshToken;
+  }
+
+  @override
+  Future<void> clear() async {
+    cleared = true;
+    access = null;
+    refresh = null;
+  }
+}
+
+void main() {
+  test('client sends bearer token and idempotency key for ride request', () async {
+    final store = FakeTokenStore();
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({'rideId': 'ride-1', 'offersCreated': 2}),
+          201,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+
+    final response = await client.requestRide(
+      pickupLatitude: 41.0,
+      pickupLongitude: 29.0,
+      idempotencyKey: 'request-001',
+    );
+
+    expect(response['rideId'], 'ride-1');
+    expect(captured?.headers['authorization'], 'Bearer access-token');
+    expect(captured?.headers['idempotency-key'], 'request-001');
+    expect(jsonDecode(captured!.body)['pickup']['latitude'], 41.0);
+    client.close();
+  });
+
+  test('OTP verification stores access and refresh tokens securely', () async {
+    final store = FakeTokenStore();
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async => http.Response(
+        jsonEncode({'accessToken': 'new-access', 'refreshToken': 'new-refresh'}),
+        200,
+      )),
+    );
+    await client.verifyOtp(phoneE164: '+905551112233', code: '123456');
+    expect(store.access, 'new-access');
+    expect(store.refresh, 'new-refresh');
+    client.close();
+  });
+
+  test('refresh rotates both tokens and logout clears secure storage', () async {
+    final store = FakeTokenStore();
+    var callCount = 0;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async {
+        callCount++;
+        if (request.url.path.endsWith('/refresh')) {
+          expect(jsonDecode(request.body)['refreshToken'], 'refresh-token');
+          return http.Response(jsonEncode({
+            'accessToken': 'rotated-access',
+            'refreshToken': 'rotated-refresh',
+          }), 200);
+        }
+        return http.Response('', 204);
+      }),
+    );
+    await client.refreshSession();
+    expect(store.access, 'rotated-access');
+    expect(store.refresh, 'rotated-refresh');
+    await client.logout();
+    expect(store.cleared, isTrue);
+    expect(callCount, 2);
+    client.close();
+  });
+
+  test('API error is surfaced with status and stable error code', () async {
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async => http.Response(
+        jsonEncode({'error': 'forbidden'}),
+        403,
+      )),
+    );
+    await expectLater(
+      client.currentUser(),
+      throwsA(isA<ApiException>()
+          .having((error) => error.statusCode, 'statusCode', 403)
+          .having((error) => error.code, 'code', 'forbidden')),
+    );
+    client.close();
+  });
+
+  test('missing session token is rejected before network request', () async {
+    final store = FakeTokenStore()..access = null;
+    var requested = false;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: store,
+      client: MockClient((request) async {
+        requested = true;
+        return http.Response('{}', 200);
+      }),
+    );
+    await expectLater(client.currentUser(), throwsA(isA<ApiException>()));
+    expect(requested, isFalse);
+    client.close();
+  });
+
+  test('API base URL must use HTTPS outside local development', () {
+    expect(
+      () => TagApiClient(
+        baseUrl: 'http://api.tagtaksi.example',
+        tokenStore: FakeTokenStore(),
+        client: MockClient((request) async => http.Response('{}', 200)),
+      ),
+      throwsArgumentError,
+    );
+  });
+}
