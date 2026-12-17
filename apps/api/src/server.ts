@@ -8,6 +8,7 @@ import { PostgresRideRequestRepository } from "./rides/postgres-ride-request-rep
 import { PostgresDriverReviewRepository } from "./admin/postgres-driver-review-repository.js";
 import { PostgresWalletTopUpRepository } from "./wallet/postgres-top-up-repository.js";
 import { PostgresWalletAccountProvisioningRepository } from "./wallet/postgres-account-provisioning.js";
+import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
@@ -24,6 +25,7 @@ const protectedRoutes = pool && authRepository
       driverReviews: new PostgresDriverReviewRepository(pool),
       walletTopUps: new PostgresWalletTopUpRepository(pool),
       walletProvisioning: new PostgresWalletAccountProvisioningRepository(pool),
+      notifications: new PostgresNotificationRepository(pool),
     }
   : undefined;
 
@@ -32,6 +34,18 @@ const app = await buildApp({
   ...(pool ? { pool } : {}),
   ...(protectedRoutes ? { protectedRoutes } : {}),
 });
+
+const notificationRepository = protectedRoutes?.notifications;
+let notificationCycleRunning = false;
+const notificationTimer = notificationRepository
+  ? setInterval(() => {
+      if (notificationCycleRunning) return;
+      notificationCycleRunning = true;
+      void notificationRepository.deliverInAppNotifications(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi notification cycle failed"))
+        .finally(() => { notificationCycleRunning = false; });
+    }, 2_000)
+  : undefined;
 
 const dispatchRepository = protectedRoutes?.rideDispatch;
 let dispatchCycleRunning = false;
@@ -55,6 +69,7 @@ try {
 
 async function shutdown(signal: string): Promise<void> {
   if (dispatchTimer) clearInterval(dispatchTimer);
+  if (notificationTimer) clearInterval(notificationTimer);
   app.log.info({ signal }, "Shutting down TAG Taksi API");
   await app.close();
   await pool?.end();
