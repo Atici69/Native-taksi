@@ -9,6 +9,7 @@ import type { WalletTopUpRepository } from "../wallet/top-up.js";
 import type { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
 import type { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
 import type { PostgresTariffRepository } from "../tariff/postgres-tariff-repository.js";
+import type { PostgresRideMessagingRepository } from "../messaging/postgres-ride-messaging-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -48,6 +49,10 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     } as unknown as PostgresRideRequestRepository,
     driverReviews: {} as PostgresDriverReviewRepository,
     walletTopUps: {} as WalletTopUpRepository,
+    messaging: {
+      getMessages: async () => [],
+      sendMessage: async (input: unknown) => ({ id: "message-1", rideId: "ride-1", senderUserId: "passenger-user-1", recipientUserId: "driver-1", originalBody: "Hello", displayedBody: "Hello", sourceLanguage: "en", targetLanguage: "en", translationStatus: "ready", createdAt: new Date() }),
+    } as unknown as PostgresRideMessagingRepository,
     tariffs: {} as PostgresTariffRepository,
     notifications: {
       getInbox: async () => [],
