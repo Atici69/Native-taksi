@@ -10,6 +10,7 @@ import { PostgresWalletTopUpRepository } from "./wallet/postgres-top-up-reposito
 import { PostgresWalletAccountProvisioningRepository } from "./wallet/postgres-account-provisioning.js";
 import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
 import { PostgresTariffRepository } from "./tariff/postgres-tariff-repository.js";
+import { PostgresRideMessagingRepository } from "./messaging/postgres-ride-messaging-repository.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
@@ -28,6 +29,7 @@ const protectedRoutes = pool && authRepository
       walletProvisioning: new PostgresWalletAccountProvisioningRepository(pool),
       notifications: new PostgresNotificationRepository(pool),
       tariffs: new PostgresTariffRepository(pool),
+      messaging: { repository: new PostgresRideMessagingRepository(pool) },
     }
   : undefined;
 
