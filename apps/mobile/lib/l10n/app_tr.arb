@@ -68,5 +68,7 @@
   "driverBackgroundOffline": "Uygulama arka plana geçtiği için çevrim dışı duruma alındın.",
   "walletBalance": "TAG Cüzdan bakiyesi",
   "walletBalanceRequired": "Çevrim içi olmak için TAG Cüzdan bakiyenin pozitif olması gerekir. Bayine başvur.",
-  "walletLoadFailed": "TAG Cüzdan bakiyesi alınamadı."
+  "walletLoadFailed": "TAG Cüzdan bakiyesi alınamadı.",
+  "walletMovements": "Son cüzdan hareketleri",
+  "noWalletMovements": "Henüz cüzdan hareketi yok."
 }
