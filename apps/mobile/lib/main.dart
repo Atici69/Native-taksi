@@ -476,6 +476,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         setState(() {
           _driverOnline = false;
           _driverOffers = [];
+          _driverCurrentPosition = null;
         });
         _showMessage(l10n.driverOffline);
       }
