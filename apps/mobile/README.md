@@ -58,3 +58,11 @@ flutter run
 - Çevrim içiyken ön planda 10 saniyede bir konum güncellenir.
 - Konum alınamazsa veya uygulama arka plana geçerse sürücü güvenli biçimde çevrim dışına alınır. Bu sürüm arka plan GPS hizmeti iddiasında bulunmaz.
 - Sunucu; araç onayı, aktif araç ve pozitif TAG Cüzdan bakiyesini ayrıca denetler.
+
+
+## Sürücü TAG Cüzdan bakiyesi
+
+- Sürücü moduna geçildiğinde bakiye `GET /v1/driver/wallet` üzerinden kuruş cinsinden okunur.
+- Bakiye ekranda TRY olarak gösterilir.
+- Bakiye sıfır veya negatifse uygulama çevrim içi olma isteğini göndermeden önce sürücüyü bilgilendirir; sunucu tarafındaki bakiye kontrolü de aynen uygulanır.
+- Bu ekran bakiye görüntüler; bayi yükleme/ödeme işlemi değildir.
