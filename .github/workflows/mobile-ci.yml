@@ -187,6 +187,23 @@ jobs:
             flutter create --platforms=ios --org com.tagtaksi --project-name tag_taksi --no-pub .
           fi
 
+      - name: Configure Firebase iOS deployment target
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          project = Path("ios/Runner.xcodeproj/project.pbxproj")
+          if project.exists():
+              source = project.read_text()
+              source = re.sub(
+                  r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;",
+                  "IPHONEOS_DEPLOYMENT_TARGET = 15.0;",
+                  source,
+              )
+              project.write_text(source)
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
