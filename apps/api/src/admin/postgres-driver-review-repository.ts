@@ -18,6 +18,40 @@ const requiredDocumentTypes = [
 export class PostgresDriverReviewRepository {
   constructor(private readonly pool: Pool) {}
 
+  async beginReview(applicationId: string, authenticatedReviewerId: string, now: Date): Promise<void> {
+    if (!applicationId.trim() || !authenticatedReviewerId.trim() || !Number.isFinite(now.getTime())) {
+      throw new TypeError("Driver review start command is invalid.");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const reviewer = await client.query(
+        "SELECT 1 FROM user_roles WHERE user_id = $1 AND role IN ('operations', 'system_admin') LIMIT 1",
+        [authenticatedReviewerId],
+      );
+      if (reviewer.rowCount !== 1) throw new Error("Forbidden: driver review permission is required.");
+      const updated = await client.query(
+        "UPDATE driver_applications SET status = 'under_review', updated_at = $3 WHERE id = $1 AND status = 'submitted' RETURNING user_id::text",
+        [applicationId, authenticatedReviewerId, now],
+      );
+      if (updated.rowCount !== 1) throw new Error("Only a submitted application can enter review.");
+      await client.query(
+        "INSERT INTO driver_application_events (application_id, actor_user_id, previous_status, next_status, note, occurred_at) VALUES ($1, $2, 'submitted', 'under_review', 'Operations review started', $3)",
+        [applicationId, authenticatedReviewerId, now],
+      );
+      await client.query(
+        "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1, 'driver.application_review_started', 'driver_application', $2, '{}'::jsonb, $3)",
+        [authenticatedReviewerId, applicationId, now],
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async reviewApplication(input: {
     applicationId: string;
     authenticatedReviewerId: string;
