@@ -41,17 +41,36 @@ jobs:
             flutter create --platforms=android,ios --org com.tagtaksi --project-name tag_taksi --no-pub .
           fi
 
-      - name: Configure iOS location usage disclosure
+      - name: Configure native location permission declarations
         run: |
           python3 - <<'PY'
           import plistlib
-          path = "ios/Runner/Info.plist"
-          with open(path, "rb") as source:
+          import xml.etree.ElementTree as ET
+
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          existing = {
+              item.get(f"{{{android_ns}}}name")
+              for item in root.findall("uses-permission")
+          }
+          for permission in (
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+          ):
+              if permission not in existing:
+                  ET.SubElement(root, "uses-permission", {f"{{{android_ns}}}name": permission})
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+
+          plist_path = "ios/Runner/Info.plist"
+          with open(plist_path, "rb") as source:
               data = plistlib.load(source)
           data["NSLocationWhenInUseUsageDescription"] = (
               "TAG Taksi uses your location to find nearby taxis and support active trips."
           )
-          with open(path, "wb") as target:
+          with open(plist_path, "wb") as target:
               plistlib.dump(data, target)
           PY
 
