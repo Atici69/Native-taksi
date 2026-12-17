@@ -223,6 +223,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     } else if (state == AppLifecycleState.resumed && _currentUserId != null) {
       _loadNotifications();
       _startNotificationPolling();
+      unawaited(_pushNotificationService?.refreshTokenRegistration());
       if (_driverOnline) _loadDriverOffers(showError: false);
     }
   }
