@@ -20,6 +20,8 @@ abstract interface class AuthGateway {
   Future<List<Map<String, dynamic>>> listDriverVehicles();
   Future<List<Map<String, dynamic>>> driverOffers();
   Future<void> acceptRide(String rideId);
+  Future<void> markDriverArrived(String rideId);
+  Future<void> startRide(String rideId);
   Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> setLocationConsent(bool granted);
   Future<void> publishDriverLocation({
@@ -99,6 +101,16 @@ class TagApiAuthGateway implements AuthGateway {
   @override
   Future<void> acceptRide(String rideId) async {
     await client.acceptRide(rideId);
+  }
+
+  @override
+  Future<void> markDriverArrived(String rideId) async {
+    await client.markDriverArrived(rideId);
+  }
+
+  @override
+  Future<void> startRide(String rideId) async {
+    await client.startRide(rideId);
   }
 
   @override
