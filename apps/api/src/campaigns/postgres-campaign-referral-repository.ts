@@ -133,15 +133,15 @@ export class PostgresCampaignReferralRepository {
   async claimCampaign(input: {
     campaignId: string;
     authenticatedUserId: string;
-    audienceRole: "passenger" | "driver";
+    audienceRoles: readonly ("passenger" | "driver")[];
     now: Date;
   }): Promise<{ claimId: string; replayed: boolean }> {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
       const campaign = await client.query(
-        "SELECT 1 FROM campaigns WHERE id = $1 AND status = 'active' AND starts_at <= $2 AND ends_at > $2 AND audience IN ('all', $3) FOR UPDATE",
-        [input.campaignId, input.now, input.audienceRole],
+        "SELECT 1 FROM campaigns WHERE id = $1 AND status = 'active' AND starts_at <= $2 AND ends_at > $2 AND (audience = 'all' OR audience = ANY($3::campaign_audience[])) FOR UPDATE",
+        [input.campaignId, input.now, input.audienceRoles],
       );
       if (campaign.rowCount !== 1) throw new Error("Campaign is not active or not available to this account.");
       const existing = await client.query<{ id: string }>(
