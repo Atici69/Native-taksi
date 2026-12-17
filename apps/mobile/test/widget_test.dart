@@ -68,6 +68,18 @@ class FakeAuthGateway implements AuthGateway {
   }];
 
   @override
+  Future<List<Map<String, dynamic>>> driverWalletLedger() async => [{
+    'entryId': 'entry-1',
+    'journalId': 'journal-1',
+    'eventType': 'dealer_topup',
+    'externalReference': 'TOPUP-1',
+    'direction': 'credit',
+    'amountMinor': 50000,
+    'currency': 'TRY',
+    'createdAt': '2026-12-17T12:00:00.000Z',
+  }];
+
+  @override
   Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
     lastOnline = online;
     lastVehicleId = vehicleId;
@@ -180,6 +192,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('TAG Cüzdan bakiyesi: 0,00 ₺'), findsOneWidget);
+    expect(find.text('dealer_topup · +500,00 ₺'), findsOneWidget);
     await tester.tap(find.byType(Switch));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
