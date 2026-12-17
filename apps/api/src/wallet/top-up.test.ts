@@ -75,6 +75,19 @@ test("top-up refuses insufficient dealer balance and mismatched idempotency payl
   await assert.rejects(topUpDriverWallet(command, auth, repository({ existing })), /different top-up/);
 });
 
+test("unauthorized actor cannot replay an existing top-up idempotency key", async () => {
+  const existing = {
+    journalId: "journal-existing",
+    dealerId: command.dealerId,
+    driverId: command.driverId,
+    amountMinor: command.amountMinor,
+    externalReference: command.externalReference,
+  };
+  await assert.rejects(topUpDriverWallet(command, {
+    actorId: "dealer-1", roles: ["passenger"], permission: "wallet:top_up",
+  }, repository({ existing })), /dealer or system administrator/);
+});
+
 test("authenticated dealer identity must match command dealer", async () => {
   await assert.rejects(topUpDriverWallet(command, {
     actorId: "other-dealer", roles: ["dealer"], permission: "wallet:top_up",
