@@ -39,5 +39,8 @@
   "locationPermissionDenied": "Konum izni verilmedi. Uygulama ayarlarından izin verebilirsin.",
   "locationServiceDisabled": "Cihazın konum servisi kapalı.",
   "locationError": "Konum alınamadı. Tekrar dene.",
-  "currentLocation": "Mevcut konum"
+  "currentLocation": "Mevcut konum",
+  "locationDisclosure": "Yakındaki taksileri bulmak ve yolculuk sırasında konumunu paylaşmak için konum izni gerekir. Konumun yalnızca ilgili özellikler açıkken kullanılır.",
+  "continue": "Devam et",
+  "cancel": "Vazgeç"
 }
