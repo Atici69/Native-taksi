@@ -232,7 +232,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
+    expect(find.text('Varış noktasını seç'), findsOneWidget);
+    expect(find.textContaining('Harita sağlayıcısı yapılandırılmamış'), findsOneWidget);
+    await tester.tap(find.text('Varış noktası olmadan devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
     expect(gateway.lastLatitude, 41.0);
+    expect(gateway.lastDestinationLatitude, isNull);
+    expect(gateway.lastDestinationLongitude, isNull);
     expect(gateway.lastLongitude, 29.0);
     expect(find.text('Yolculuk talebin sürücülere iletildi.'), findsOneWidget);
 
