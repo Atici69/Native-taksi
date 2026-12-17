@@ -16,7 +16,9 @@ class ConfiguredMapPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    if (_tileUrlTemplate.trim().isEmpty || _mapUserAgentPackage.trim().isEmpty) {
+    if (!_tileUrlTemplate.trim().startsWith('https://') ||
+        _mapUserAgentPackage.trim().isEmpty ||
+        _mapAttribution.trim().isEmpty) {
       return Container(
         height: height,
         width: double.infinity,
