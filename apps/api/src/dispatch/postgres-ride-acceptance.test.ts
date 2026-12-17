@@ -18,7 +18,7 @@ function makePool(options: {
   rideStatus?: string;
   update?: boolean;
 } = {}) {
-  const calls: Array<{ sql: string; params?: unknown[] }> = [];
+  const calls: Array<{ sql: string; params: unknown[] | undefined }> = [];
   const client = {
     query: async (sql: string, params?: unknown[]) => {
       calls.push({ sql, params });
