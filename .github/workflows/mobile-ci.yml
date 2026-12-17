@@ -88,6 +88,31 @@ jobs:
               plistlib.dump(data, target)
           PY
 
+      - name: Configure iOS background location declarations
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          plist_path = Path("ios/Runner/Info.plist")
+          with plist_path.open("rb") as source:
+              data = plistlib.load(source)
+          data["NSLocationWhenInUseUsageDescription"] = (
+              "TAG Taksi uses your location to find nearby taxis and support active trips."
+          )
+          data["NSLocationAlwaysAndWhenInUseUsageDescription"] = (
+              "TAG Taksi shares driver location during online availability and active trips, including when the app is in the background."
+          )
+          data["NSLocationAlwaysUsageDescription"] = (
+              "TAG Taksi shares driver location during online availability and active trips."
+          )
+          modes = data.setdefault("UIBackgroundModes", [])
+          if "location" not in modes:
+              modes.append("location")
+          with plist_path.open("wb") as target:
+              plistlib.dump(data, target)
+          PY
+
       - name: Install dependencies
         run: flutter pub get
 
