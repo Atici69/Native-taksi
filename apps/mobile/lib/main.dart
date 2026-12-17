@@ -408,7 +408,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     setState(() => _loadingOffers = true);
     try {
       final offers = await widget.gateway.driverOffers();
-      if (mounted) setState(() => _driverOffers = offers);
+      if (mounted && !_acceptingRide && _driverOnline) {
+        setState(() => _driverOffers = offers);
+      }
     } on ApiException {
       if (mounted && showError) _showMessage(AppLocalizations.of(context)!.driverOffersFailed);
     } catch (_) {
