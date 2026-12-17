@@ -95,7 +95,7 @@
   "cancelRideRequest": "Cancel request",
   "activeRideExists": "You already have an active ride. Complete or cancel it before requesting another.",
   "chooseDestination": "Choose destination",
-  "mapProviderNotConfigured": "Map provider is not configured. Set MAP_TILE_URL_TEMPLATE and MAP_ATTRIBUTION at build time.",
+  "mapProviderNotConfigured": "Map provider is not configured. Set MAP_TILE_URL_TEMPLATE, MAP_USER_AGENT_PACKAGE and MAP_ATTRIBUTION at build time.",
   "tapMapToChooseDestination": "Tap the map to choose a destination, or continue without one.",
   "destination": "Destination",
   "continueWithoutDestination": "Continue without destination",
