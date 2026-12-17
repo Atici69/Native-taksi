@@ -1001,14 +1001,14 @@ class _DriverActiveRideCard extends StatelessWidget {
 }
 
 int? _safeMinorAmount(Object? raw) {
-  final amount = raw is num ? raw.toInt() : int.tryParse(raw?.toString() ?? '');
+  final amount = raw is int ? raw : raw is String ? int.tryParse(raw) : null;
   return amount != null && amount >= 0 && amount <= 9007199254740991 ? amount : null;
 }
 
 String formatTryMinor(int amountMinor) {
   final lira = amountMinor ~/ 100;
   final kurus = (amountMinor % 100).toString().padLeft(2, '0');
-  return '$lira,​$kurus ₺'.replaceAll('​', '');
+  return '$lira,$kurus ₺';
 }
 
 class PassengerServiceFeeBreakdown {
