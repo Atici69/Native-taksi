@@ -224,7 +224,7 @@ export async function registerProtectedRoutes(
     const campaigns = await Promise.all(roles.map((audienceRole) =>
       dependencies.campaigns.listActiveCampaigns({
         authenticatedUserId: user.userId,
-        audienceRoles,
+        audienceRole,
         now: new Date(),
       }),
     ));
@@ -245,7 +245,7 @@ export async function registerProtectedRoutes(
       const result = await dependencies.campaigns.claimCampaign({
         campaignId: params.data.campaignId,
         authenticatedUserId: user.userId,
-        audienceRole,
+        audienceRoles,
         now: new Date(),
       });
       return reply.code(result.replayed ? 200 : 201).send(result);
