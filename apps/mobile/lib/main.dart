@@ -120,6 +120,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   List<Map<String, dynamic>> _driverOffers = [];
   String? _activeRideId;
   String? _activeRideStatus;
+  String? _activePassengerRideId;
+  String? _passengerRideStatus;
+  Timer? _passengerRideTimer;
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
@@ -141,6 +144,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   void dispose() {
     _locationTimer?.cancel();
     _offersTimer?.cancel();
+    _passengerRideTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -268,6 +272,12 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                 subtitle: l10n.callTaxiSubtitle,
                 action: l10n.callTaxi,
                 onTap: () { _requestTaxi(); },
+              ),
+            if (!_isDriver && _activePassengerRideId != null)
+              _PassengerRideStatusCard(
+                status: _passengerRideStatus ?? 'requested',
+                onRefresh: _refreshPassengerRide,
+                onCancel: _cancelPassengerRide,
               ),
             const SizedBox(height: 12),
             _ActionCard(
@@ -542,6 +552,45 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     }
   }
 
+  Future<void> _refreshPassengerRide({bool showErrors = true}) async {
+    final rideId = _activePassengerRideId;
+    if (rideId == null || _isDriver) return;
+    try {
+      final response = await widget.gateway.getRide(rideId);
+      final ride = response['ride'];
+      final status = ride is Map<String, dynamic> ? ride['status']?.toString() : null;
+      if (status != null && mounted) {
+        setState(() => _passengerRideStatus = status);
+        if (status == 'completed' || status == 'cancelled') {
+          _passengerRideTimer?.cancel();
+          _passengerRideTimer = null;
+        }
+      }
+    } catch (_) {
+      if (mounted && showErrors) {
+        _showMessage(AppLocalizations.of(context)!.rideStatusRefreshFailed);
+      }
+    }
+  }
+
+  Future<void> _cancelPassengerRide() async {
+    final rideId = _activePassengerRideId;
+    if (rideId == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await widget.gateway.cancelRide(rideId, reason: 'passenger_cancelled');
+      if (!mounted) return;
+      setState(() => _passengerRideStatus = 'cancelled');
+      _passengerRideTimer?.cancel();
+      _passengerRideTimer = null;
+      _showMessage(l10n.rideCancelled);
+    } on ApiException {
+      if (mounted) _showMessage(l10n.rideCancelFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.rideCancelFailed);
+    }
+  }
+
   Future<void> _requestTaxi() async {
     if (_requestingTaxi) return;
     final l10n = AppLocalizations.of(context)!;
@@ -573,9 +622,21 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       );
       if (!mounted) return;
       final rideId = result['rideId']?.toString();
-      _showMessage(rideId == null
-          ? l10n.rideRequestCreated
-          : '${l10n.rideRequestCreated} ($rideId)');
+      if (rideId == null || rideId.isEmpty) {
+        _showMessage(l10n.rideRequestFailed);
+        return;
+      }
+      setState(() {
+        _activePassengerRideId = rideId;
+        _passengerRideStatus = 'requested';
+      });
+      _passengerRideTimer?.cancel();
+      _passengerRideTimer = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _refreshPassengerRide(showErrors: false),
+      );
+      _showMessage(l10n.rideRequestCreated);
+      _refreshPassengerRide(showErrors: false);
     } on LocationServiceException catch (error) {
       if (!mounted) return;
       _showMessage(error.message.contains('disabled')
@@ -838,6 +899,61 @@ class _DriverActiveRideCard extends StatelessWidget {
               FilledButton(onPressed: onStart, child: Text(l10n.startRide))
             else if (status == 'in_progress')
               Text(l10n.meterCompletionPending),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PassengerRideStatusCard extends StatelessWidget {
+  const _PassengerRideStatusCard({
+    required this.status,
+    required this.onRefresh,
+    required this.onCancel,
+  });
+
+  final String status;
+  final VoidCallback onRefresh;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final title = switch (status) {
+      'requested' => l10n.rideRequestedStatus,
+      'accepted' => l10n.rideAcceptedStatus,
+      'driver_arrived' => l10n.driverArrivedStatus,
+      'in_progress' => l10n.rideInProgressStatus,
+      'completed' => l10n.rideCompletedStatus,
+      'cancelled' => l10n.rideCancelledStatus,
+      _ => l10n.activeRideTitle,
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const SizedBox(height: 8),
+            Text(l10n.rideStatusFromServer),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: onRefresh,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(l10n.refreshOffers),
+                ),
+                const Spacer(),
+                if (status == 'requested')
+                  TextButton(
+                    onPressed: onCancel,
+                    child: Text(l10n.cancelRideRequest),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
