@@ -19,12 +19,19 @@ const auth = { actorId: "dealer-1", roles: ["dealer"] as const, permission: "wal
 
 function repository(options: {
   existing?: WalletTopUpReceipt | null;
+  existingAfterLock?: WalletTopUpReceipt | null;
   assigned?: boolean;
   approved?: boolean;
   balance?: number;
 } = {}): WalletTopUpRepository {
+  let idempotencyLookups = 0;
   const tx: WalletTopUpTransaction = {
-    findTopUpByIdempotencyKey: async () => options.existing ?? null,
+    findTopUpByIdempotencyKey: async () => {
+      idempotencyLookups++;
+      return idempotencyLookups === 1
+        ? options.existing ?? null
+        : options.existingAfterLock ?? options.existing ?? null;
+    },
     hasActiveDealerAssignment: async () => options.assigned ?? true,
     isDriverAndVehicleApproved: async () => options.approved ?? true,
     getDealerAvailableBalanceForUpdate: async () => options.balance ?? 100000,
@@ -56,6 +63,19 @@ test("same idempotency command returns existing receipt without double posting",
   const result = await topUpDriverWallet(command, auth, repository({ existing }));
   assert.equal(result.replayed, true);
   assert.equal(result.receipt.journalId, "journal-existing");
+});
+
+test("rechecks idempotency after the dealer balance lock", async () => {
+  const existing = {
+    journalId: "journal-race-winner",
+    dealerId: command.dealerId,
+    driverId: command.driverId,
+    amountMinor: command.amountMinor,
+    externalReference: command.externalReference,
+  };
+  const result = await topUpDriverWallet(command, auth, repository({ existingAfterLock: existing }));
+  assert.equal(result.replayed, true);
+  assert.equal(result.receipt.journalId, "journal-race-winner");
 });
 
 test("dealer cannot fund unassigned or unapproved driver", async () => {
