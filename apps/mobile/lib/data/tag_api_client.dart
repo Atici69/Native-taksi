@@ -220,6 +220,20 @@ class TagApiClient {
 
   Future<Map<String, dynamic>> currentUser() => _request('GET', '/v1/me');
 
+  Future<List<Map<String, dynamic>>> listDriverVehicles() async {
+    final response = await _request('GET', '/v1/driver/vehicles');
+    final rawVehicles = response['vehicles'];
+    if (rawVehicles is! List) {
+      throw const FormatException('Driver vehicle response did not contain a vehicles list.');
+    }
+    return rawVehicles.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Driver vehicle response contains an invalid item.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
+  }
+
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
