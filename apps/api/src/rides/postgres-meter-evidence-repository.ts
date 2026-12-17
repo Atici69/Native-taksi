@@ -88,7 +88,7 @@ export class PostgresMeterEvidenceRepository {
     reading: MeterReadingEnvelope;
     verifier: MeterEvidenceVerifier;
     now: Date;
-  }): Promise<{ rideId: string; status: "completed"; meterEvidence: MeterVerificationResult }> {
+  }): Promise<{ rideId: string; status: "completed"; meterEvidence: MeterVerificationResult; replayed: boolean }> {
     const reading = input.reading;
     if (!input.rideId.trim() || !input.authenticatedDriverId.trim() ||
       !reading.deviceId.trim() || !reading.transactionReference.trim() ||
@@ -119,8 +119,46 @@ export class PostgresMeterEvidenceRepository {
         [input.rideId, input.authenticatedDriverId],
       );
       const ride = rideResult.rows[0];
-      if (!ride || ride.status !== "in_progress" || !ride.vehicle_id || !ride.started_at) {
-        throw new Error("Only the assigned driver can complete an in-progress ride.");
+      if (!ride || !ride.vehicle_id || !ride.started_at) {
+        throw new Error("Only the assigned driver can complete a ride.");
+      }
+      if (ride.status === "completed") {
+        const replay = await client.query<{
+          amount_minor: string;
+          captured_at: Date;
+          signed_payload_sha256: string;
+          provider_id: string;
+          external_device_id: string;
+          transaction_reference: string;
+        }>(
+          `SELECT mt.amount_minor::text, mt.captured_at, mt.signed_payload_sha256,
+                  mt.provider_id, md.external_device_id, mt.transaction_reference
+             FROM meter_transactions mt
+             JOIN meter_devices md ON md.id = mt.meter_device_id
+            WHERE mt.ride_id = $1`,
+          [input.rideId],
+        );
+        const prior = replay.rows[0];
+        const sameEvidence = prior &&
+          prior.amount_minor === String(reading.amountMinor) &&
+          new Date(prior.captured_at).getTime() === reading.capturedAt.getTime() &&
+          prior.signed_payload_sha256 === payloadHash &&
+          prior.provider_id === verification.providerId &&
+          prior.external_device_id === reading.deviceId &&
+          prior.transaction_reference === reading.transactionReference;
+        if (!sameEvidence) {
+          throw new Error("Completed ride does not match the submitted meter evidence.");
+        }
+        await client.query("COMMIT");
+        return {
+          rideId: input.rideId,
+          status: "completed",
+          meterEvidence: verification,
+          replayed: true,
+        };
+      }
+      if (ride.status !== "in_progress") {
+        throw new Error("Only an in-progress ride can be completed.");
       }
       if (reading.capturedAt < ride.started_at) {
         throw new Error("Meter transaction timestamp predates the ride start.");
@@ -156,6 +194,7 @@ export class PostgresMeterEvidenceRepository {
         rideId: input.rideId,
         status: "completed",
         meterEvidence: verification,
+        replayed: false,
       };
     } catch (error) {
       await client.query("ROLLBACK");
