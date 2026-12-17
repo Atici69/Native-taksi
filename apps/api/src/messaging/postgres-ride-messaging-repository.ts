@@ -59,9 +59,10 @@ export class PostgresRideMessagingRepository {
         recipient_user_id: string;
         body: string;
         source_language: "tr" | "en" | "ar";
+        target_language: "tr" | "en" | "ar";
         created_at: Date;
       }>(
-        "SELECT id::text, recipient_user_id::text, body, source_language, created_at FROM ride_messages WHERE ride_id = $1 AND sender_user_id = $2 AND idempotency_key = $3",
+        "SELECT m.id::text, m.recipient_user_id::text, m.body, m.source_language, recipient.preferred_language AS target_language, m.created_at FROM ride_messages m JOIN app_users recipient ON recipient.id = m.recipient_user_id WHERE m.ride_id = $1 AND m.sender_user_id = $2 AND m.idempotency_key = $3",
         [input.rideId, input.authenticatedSenderId, input.idempotencyKey],
       );
       if (existing.rows[0]) {
@@ -72,6 +73,7 @@ export class PostgresRideMessagingRepository {
         messageId = prior.id;
         recipientId = prior.recipient_user_id;
         sourceLanguage = prior.source_language;
+        targetLanguage = prior.target_language;
         createdAt = prior.created_at;
         replayed = true;
       } else {
