@@ -19,6 +19,7 @@ flutter run
 ## Current implementation boundary
 - Native Flutter UI; no WebView wrapper.
 - Passenger/driver mode switch and initial home screens.
+- Runtime Turkish, English and Arabic localization with Arabic right-to-left layout.
 - Driver online/offline control is currently local UI state only.
 - Map, GPS, authentication, dispatch, payments, wallet, messaging and backend are not connected yet.
 - The app does not calculate or emulate a certified taximeter fare. Actual fare must come from a compliant, approved taximeter / taxi financial device integration.

@@ -1,8 +1,5 @@
-// The Flutter SDK currently deprecates this umbrella import while its
-// replacement package is still evolving. Keep the stable SDK API for now.
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
+import 'l10n/generated/app_localizations.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,16 +8,28 @@ void main() {
 
 enum AppMode { passenger, driver }
 
-class TagTaksiApp extends StatelessWidget {
+class TagTaksiApp extends StatefulWidget {
   const TagTaksiApp({super.key});
+
+  @override
+  State<TagTaksiApp> createState() => _TagTaksiAppState();
+}
+
+class _TagTaksiAppState extends State<TagTaksiApp> {
+  Locale _locale = const Locale('tr');
+
+  void _changeLocale(Locale locale) => setState(() => _locale = locale);
 
   @override
   Widget build(BuildContext context) {
     const navy = Color(0xFF142B45);
     const yellow = Color(0xFFFFC928);
     return MaterialApp(
-      title: 'TAG Taksi',
+      locale: _locale,
+      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -44,13 +53,15 @@ class TagTaksiApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const ModeHomePage(),
+      home: ModeHomePage(onLocaleChanged: _changeLocale),
     );
   }
 }
 
 class ModeHomePage extends StatefulWidget {
-  const ModeHomePage({super.key});
+  const ModeHomePage({required this.onLocaleChanged, super.key});
+
+  final ValueChanged<Locale> onLocaleChanged;
 
   @override
   State<ModeHomePage> createState() => _ModeHomePageState();
@@ -64,7 +75,8 @@ class _ModeHomePageState extends State<ModeHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _isDriver ? 'Sürücü modu' : 'Yolcu modu';
+    final l10n = AppLocalizations.of(context)!;
+    final title = _isDriver ? l10n.driverMode : l10n.passengerMode;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 20,
@@ -88,16 +100,26 @@ class _ModeHomePageState extends State<ModeHomePage> {
               ),
             ),
             const SizedBox(width: 10),
-            const Text(
-              'TAG TAKSİ',
-              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1),
+            Text(
+              l10n.appTitle.toUpperCase(),
+              style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1),
             ),
           ],
         ),
         actions: [
+          PopupMenuButton<Locale>(
+            tooltip: l10n.language,
+            icon: const Icon(Icons.language),
+            onSelected: widget.onLocaleChanged,
+            itemBuilder: (context) => const [
+              PopupMenuItem(value: Locale('tr'), child: Text('Türkçe')),
+              PopupMenuItem(value: Locale('en'), child: Text('English')),
+              PopupMenuItem(value: Locale('ar'), child: Text('العربية')),
+            ],
+          ),
           IconButton(
-            tooltip: 'Profil',
-            onPressed: () => _showMessage('Profil ve hesap ayarları sonraki aşamada.'),
+            tooltip: l10n.profile,
+            onPressed: () => _showMessage(l10n.profilePending),
             icon: const Icon(Icons.account_circle_outlined),
           ),
           const SizedBox(width: 8),
@@ -107,15 +129,16 @@ class _ModeHomePageState extends State<ModeHomePage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           children: [
-            Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF142B45),
-            )),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF142B45),
+                  ),
+            ),
             const SizedBox(height: 6),
             Text(
-              _isDriver
-                  ? 'Sürüş durumunu yönet ve gelen yolculukları takip et.'
-                  : 'Konumunu belirle, taksini çağır veya yolculuklarını görüntüle.',
+              _isDriver ? l10n.driverIntro : l10n.passengerIntro,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black54),
             ),
             const SizedBox(height: 20),
@@ -136,49 +159,47 @@ class _ModeHomePageState extends State<ModeHomePage> {
             if (_isDriver)
               _ActionCard(
                 icon: Icons.local_taxi_outlined,
-                title: 'Gelen yolculuklar',
-                subtitle: 'Uygun yolculuk talepleri burada listelenecek.',
-                action: 'Talepleri görüntüle',
-                onTap: () => _showMessage('Yolculuk eşleştirme servisi henüz bağlanmadı.'),
+                title: l10n.incomingTrips,
+                subtitle: l10n.incomingTripsSubtitle,
+                action: l10n.viewRequests,
+                onTap: () => _showMessage(l10n.dispatchPending),
               )
             else
               _ActionCard(
                 icon: Icons.local_taxi,
-                title: 'Taksi çağır',
-                subtitle: 'Yakınındaki uygun ve onaylı taksilerle eşleş.',
-                action: 'Taksi çağır',
-                onTap: () => _showMessage('Konum ve canlı eşleştirme entegrasyonu sonraki aşamada.'),
+                title: l10n.callTaxi,
+                subtitle: l10n.callTaxiSubtitle,
+                action: l10n.callTaxi,
+                onTap: () => _showMessage(l10n.locationPending),
               ),
             const SizedBox(height: 12),
             _ActionCard(
               icon: Icons.history,
-              title: 'Yolculuklarım',
-              subtitle: 'Geçmiş ve devam eden yolculuk kayıtların.',
-              action: 'Görüntüle',
-              onTap: () => _showMessage('Yolculuk geçmişi backend bağlantısıyla açılacak.'),
+              title: l10n.myTrips,
+              subtitle: l10n.myTripsSubtitle,
+              action: l10n.view,
+              onTap: () => _showMessage(l10n.historyPending),
             ),
             const SizedBox(height: 12),
             _ActionCard(
               icon: Icons.account_balance_wallet_outlined,
-              title: _isDriver ? 'TAG Cüzdanım' : 'Ödemelerim',
-              subtitle: _isDriver
-                  ? 'Bayi yüklemeleri ve kullanılabilir bakiye.'
-                  : 'Yolculuk ödeme geçmişi ve makbuzlar.',
-              action: 'Aç',
-              onTap: () => _showMessage('Cüzdan ve ödeme modülü sonraki aşamada.'),
+              title: _isDriver ? l10n.wallet : l10n.payments,
+              subtitle: _isDriver ? l10n.walletSubtitle : l10n.paymentsSubtitle,
+              action: l10n.open,
+              onTap: () => _showMessage(l10n.walletPending),
             ),
           ],
         ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: 0,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Ana Sayfa'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Yolculuklar'),
-          NavigationDestination(icon: Icon(Icons.menu), label: 'Menü'),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), label: l10n.home),
+          NavigationDestination(icon: const Icon(Icons.history), label: l10n.trips),
+          NavigationDestination(icon: const Icon(Icons.menu), label: l10n.menu),
         ],
         onDestinationSelected: (index) {
-          if (index != 0) _showMessage('Bu bölüm geliştirme sırasına alındı.');
+          if (index != 0) _showMessage(l10n.sectionPending);
         },
       ),
     );
@@ -197,17 +218,18 @@ class _ModeSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return SegmentedButton<AppMode>(
-      segments: const [
+      segments: [
         ButtonSegment(
           value: AppMode.passenger,
-          icon: Icon(Icons.person_outline),
-          label: Text('Yolcu'),
+          icon: const Icon(Icons.person_outline),
+          label: Text(l10n.passenger),
         ),
         ButtonSegment(
           value: AppMode.driver,
-          icon: Icon(Icons.drive_eta_outlined),
-          label: Text('Sürücü'),
+          icon: const Icon(Icons.drive_eta_outlined),
+          label: Text(l10n.driver),
         ),
       ],
       selected: {mode},
@@ -225,6 +247,7 @@ class _DriverStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -240,10 +263,12 @@ class _DriverStatusCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(online ? 'Çevrim içi' : 'Çevrim dışı',
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  Text(
+                    online ? l10n.online : l10n.offline,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                  ),
                   const SizedBox(height: 3),
-                  const Text('Yolculuk talebi almaya hazır ol.'),
+                  Text(l10n.readyForTrips),
                 ],
               ),
             ),
@@ -260,6 +285,7 @@ class _MapPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 230,
       decoration: BoxDecoration(
@@ -282,14 +308,14 @@ class _MapPlaceholder extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.94),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.location_searching, color: Color(0xFF142B45)),
-                  SizedBox(width: 8),
+                  const Icon(Icons.location_searching, color: Color(0xFF142B45)),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Canlı harita ve GPS bağlantısı entegrasyon aşamasında',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      l10n.mapPending,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
