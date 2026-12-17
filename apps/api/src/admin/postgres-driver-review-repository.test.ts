@@ -27,9 +27,9 @@ function fakePool(options: {
         }],
         rowCount: options.applicationStatus === "missing" ? 0 : 1,
       };
-      if (sql.includes("FROM driver_application_documents")) return { rows: options.documents ?? requiredDocuments, rowCount: (options.documents ?? requiredDocuments).length };
       if (sql.includes("FROM vehicles WHERE driver_user_id")) return { rows: options.vehicle === false ? [] : [{}], rowCount: options.vehicle === false ? 0 : 1 };
       if (sql.includes("FROM driver_application_documents d")) return { rows: [{ application_id: "application-1", status: options.documentStatus ?? "pending" }], rowCount: 1 };
+      if (sql.includes("FROM driver_application_documents")) return { rows: options.documents ?? requiredDocuments, rowCount: (options.documents ?? requiredDocuments).length };
       if (sql.includes("FROM vehicles WHERE id")) return { rows: [{ driver_user_id: "driver-1" }], rowCount: 1 };
       if (sql.includes("FROM rides WHERE vehicle_id")) return { rows: options.activeRide ? [{}] : [], rowCount: options.activeRide ? 1 : 0 };
       return { rows: [], rowCount: 1 };
