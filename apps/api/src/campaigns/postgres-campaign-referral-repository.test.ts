@@ -10,7 +10,7 @@ function fakePool(options: {
   existingCode?: string;
   invalidReferral?: boolean;
 } = {}) {
-  const statements: Array<{ sql: string; params?: unknown[] }> = [];
+  const statements: Array<{ sql: string; params: unknown[] | undefined }> = [];
   const client = {
     query: async (sql: string, params?: unknown[]) => {
       statements.push({ sql, params });
@@ -91,7 +91,7 @@ test("campaign claims are idempotent for each user", async () => {
   assert.deepEqual(created, { claimId: "claim-new", replayed: false });
   const existing = fakePool({ existingClaim: true });
   const replay = await new PostgresCampaignReferralRepository(existing.pool).claimCampaign({
-    campaignId: "campaign-1", authenticatedUserId: "driver-1", audienceRole: "driver", now,
+    campaignId: "campaign-1", authenticatedUserId: "driver-1", audienceRoles: ["driver"], now,
   });
   assert.deepEqual(replay, { claimId: "claim-existing", replayed: true });
 });
