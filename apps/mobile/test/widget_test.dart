@@ -435,6 +435,34 @@ void main() {
     expect(find.text('Merhaba, geliyorum.'), findsOneWidget);
   });
 
+  testWidgets('notification center displays inbox items and marks them read', (tester) async {
+    final gateway = FakeAuthGateway();
+    gateway.testNotifications.add({
+      'id': 'notification-1',
+      'templateKey': 'ride.request.new',
+      'language': 'tr',
+      'templateVariables': {'rideId': 'ride-1'},
+      'createdAt': DateTime.utc(2026, 12, 18, 10),
+      'readAt': null,
+    });
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    final notificationsButton = find.byTooltip('Bildirimler');
+    expect(notificationsButton, findsOneWidget);
+    await tester.tap(notificationsButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yeni taksi çağrısı'), findsOneWidget);
+    await tester.tap(find.text('Okundu'));
+    await tester.pumpAndSettle();
+
+    expect(gateway.testNotifications.single['readAt'], isNotNull);
+  });
+
   testWidgets('system admin can change passenger service fee settings', (tester) async {
     final gateway = FakeAuthGateway(userRoles: const ['system_admin']);
     await tester.pumpWidget(TagTaksiApp(
