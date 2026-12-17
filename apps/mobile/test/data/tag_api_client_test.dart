@@ -148,6 +148,26 @@ void main() {
     client.close();
   });
 
+  test('driver wallet returns integer kuruş balance and TRY currency', () async {
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        expect(request.url.path, '/v1/driver/wallet');
+        return http.Response(jsonEncode({
+          'balanceMinor': 12345,
+          'currency': 'TRY',
+        }), 200);
+      }),
+    );
+
+    final wallet = await client.driverWallet();
+
+    expect(wallet['balanceMinor'], 12345);
+    expect(wallet['currency'], 'TRY');
+    client.close();
+  });
+
   test('driver presence uses the backend status enum contract', () async {
     http.Request? captured;
     final client = TagApiClient(
