@@ -94,3 +94,104 @@ test("fee cannot be enabled without a VAT rate", async () => {
   );
   assert.equal(connected, false);
 });
+
+
+test("completed ride fee snapshot is created from locked settings in the caller transaction", async () => {
+  const statements: string[] = [];
+  const snapshotRow = {
+    enabled: true,
+    config_version: 4,
+    base_minor: "2000",
+    vat_rate_bps: 2000,
+    vat_minor: "400",
+    total_minor: "2400",
+    currency: "TRY" as const,
+    snapshot_at: now,
+  };
+  const client = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes("SELECT status::text FROM rides")) {
+        return { rows: [{ status: "completed" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM passenger_service_fee_settings")) {
+        return { rows: [settingsRow({ enabled: true, vat_rate_bps: 2000, version: 4 })], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO ride_passenger_service_fee_snapshots")) {
+        return { rows: [snapshotRow], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+  } as unknown as PoolClient;
+
+  const snapshot = await new PostgresPassengerServiceFeeRepository({} as Pool)
+    .createCompletedRideSnapshot(client, "ride-1", now);
+
+  assert.deepEqual(snapshot, {
+    enabled: true,
+    configVersion: 4,
+    baseMinor: 2000,
+    vatRateBps: 2000,
+    vatMinor: 400,
+    totalMinor: 2400,
+    currency: "TRY",
+    snapshotAt: now,
+  });
+  assert.ok(statements.some((sql) => sql.includes("FOR SHARE")));
+  assert.ok(statements.some((sql) => sql.includes("ON CONFLICT (ride_id) DO NOTHING")));
+});
+
+test("disabled fee creates a zero snapshot and duplicate attempts return the original snapshot", async () => {
+  const statements: string[] = [];
+  const original = {
+    enabled: false,
+    config_version: 1,
+    base_minor: "0",
+    vat_rate_bps: 0,
+    vat_minor: "0",
+    total_minor: "0",
+    currency: "TRY" as const,
+    snapshot_at: now,
+  };
+  let inserted = false;
+  const client = {
+    query: async (sql: string) => {
+      statements.push(sql);
+      if (sql.includes("SELECT status::text FROM rides")) {
+        return { rows: [{ status: "completed" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM passenger_service_fee_settings")) {
+        return { rows: [settingsRow()], rowCount: 1 };
+      }
+      if (sql.includes("INSERT INTO ride_passenger_service_fee_snapshots")) {
+        if (inserted) return { rows: [], rowCount: 0 };
+        inserted = true;
+        return { rows: [original], rowCount: 1 };
+      }
+      if (sql.includes("FROM ride_passenger_service_fee_snapshots")) {
+        return { rows: [original], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+  } as unknown as PoolClient;
+  const repository = new PostgresPassengerServiceFeeRepository({} as Pool);
+
+  const first = await repository.createCompletedRideSnapshot(client, "ride-2", now);
+  const replay = await repository.createCompletedRideSnapshot(client, "ride-2", now);
+
+  assert.equal(first.enabled, false);
+  assert.equal(first.totalMinor, 0);
+  assert.deepEqual(replay, first);
+  assert.equal(statements.filter((sql) => sql.includes("INSERT INTO ride_passenger_service_fee_snapshots")).length, 2);
+});
+
+test("fee snapshot cannot be created for a non-completed ride", async () => {
+  const client = {
+    query: async () => ({ rows: [{ status: "in_progress" }], rowCount: 1 }),
+  } as unknown as PoolClient;
+  await assert.rejects(
+    new PostgresPassengerServiceFeeRepository({} as Pool)
+      .createCompletedRideSnapshot(client, "ride-3", now),
+    /requires a completed ride/,
+  );
+});
