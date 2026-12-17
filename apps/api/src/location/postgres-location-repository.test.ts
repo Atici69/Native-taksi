@@ -7,6 +7,8 @@ function fakePool(options: {
   eligibilityRows?: number;
   activeRideRows?: number;
   insertRows?: number;
+  walletAccountRows?: number;
+  walletBalance?: string;
 } = {}) {
   const calls: Array<{ sql: string; params: unknown[] | undefined }> = [];
   const client = {
@@ -14,6 +16,14 @@ function fakePool(options: {
       calls.push({ sql, params });
       if (sql.includes("SELECT 1 FROM driver_presence dp")) {
         return { rows: [{}], rowCount: options.eligibilityRows ?? 1 };
+      }
+      if (sql.includes("FROM wallet_accounts")) {
+        return options.walletAccountRows === 0
+          ? { rows: [], rowCount: 0 }
+          : { rows: [{ id: "driver-wallet-1" }], rowCount: 1 };
+      }
+      if (sql.includes("FROM wallet_entries")) {
+        return { rows: [{ balance_minor: options.walletBalance ?? "1000" }], rowCount: 1 };
       }
       if (sql.includes("SELECT 1 FROM rides")) {
         return { rows: options.activeRideRows ? [{}] : [], rowCount: options.activeRideRows ?? 0 };
@@ -44,6 +54,29 @@ const update = {
   accuracyMeters: 8,
   recordedAt: new Date("2026-12-17T11:59:55.000Z"),
 };
+
+test("driver can go online only with an active, funded wallet", async () => {
+  const { pool, calls } = fakePool();
+  await new PostgresDriverLocationRepository(pool).setOnline("driver-1", "vehicle-1");
+  assert.ok(calls.some((call) => call.sql.includes("FROM wallet_accounts") && call.sql.includes("FOR UPDATE")));
+  assert.ok(calls.some((call) => call.sql.includes("FROM wallet_entries")));
+  assert.ok(calls.some((call) => call.sql.includes("INSERT INTO driver_presence")));
+});
+
+test("driver with zero balance or no provisioned wallet cannot go online", async () => {
+  const empty = fakePool({ walletBalance: "0" });
+  await assert.rejects(
+    new PostgresDriverLocationRepository(empty.pool).setOnline("driver-1", "vehicle-1"),
+    /balance must be positive/,
+  );
+  assert.ok(!empty.calls.some((call) => call.sql.includes("INSERT INTO driver_presence")));
+
+  const missing = fakePool({ walletAccountRows: 0 });
+  await assert.rejects(
+    new PostgresDriverLocationRepository(missing.pool).setOnline("driver-1", "vehicle-1"),
+    /wallet must be provisioned/,
+  );
+});
 
 test("location writes are scoped to authenticated identity and server consent", async () => {
   const { pool, calls } = fakePool();
