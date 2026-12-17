@@ -192,6 +192,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('TAG Cüzdan bakiyesi: 0,00 ₺'), findsOneWidget);
+    expect(find.text('dealer_topup · +500,00 ₺'), findsOneWidget);
     await tester.tap(find.byType(Switch));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
