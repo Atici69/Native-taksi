@@ -221,6 +221,12 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<void> registerPushToken({required String platform, required String token}) async {}
+
+  @override
+  Future<void> revokePushToken(String token) async {}
+
+  @override
   Future<void> cancelRide(String rideId, {required String reason}) async {
     cancelledRideId = rideId;
     cancellationReason = reason;
