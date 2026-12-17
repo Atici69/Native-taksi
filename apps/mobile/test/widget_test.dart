@@ -88,6 +88,19 @@ class FakeAuthGateway implements AuthGateway {
     startedRideId = rideId;
   }
 
+  String? arrivedRideId;
+  String? startedRideId;
+
+  @override
+  Future<void> markDriverArrived(String rideId) async {
+    arrivedRideId = rideId;
+  }
+
+  @override
+  Future<void> startRide(String rideId) async {
+    startedRideId = rideId;
+  }
+
   @override
   Future<void> setDriverPresence({required bool online, String? vehicleId}) async {
     lastOnline = online;
@@ -197,6 +210,22 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(gateway.acceptedRideId, 'ride-1');
+    final arrivedButton = find.text('Yolcuya ulaştım');
+    await tester.ensureVisible(arrivedButton);
+    await tester.pump();
+    await tester.tap(arrivedButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(gateway.arrivedRideId, 'ride-1');
+
+    final startButton = find.text('Yolculuğu başlat');
+    await tester.ensureVisible(startButton);
+    await tester.pump();
+    await tester.tap(startButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(gateway.startedRideId, 'ride-1');
+    expect(find.textContaining('onaylı taksimetre cihazı'), findsOneWidget);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
