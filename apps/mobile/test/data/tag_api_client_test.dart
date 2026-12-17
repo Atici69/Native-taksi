@@ -228,6 +228,27 @@ void main() {
     client.close();
   });
 
+  test('driver arrival and ride start call the lifecycle endpoints', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(jsonEncode({'rideId': 'ride-1', 'status': 'updated'}), 200);
+      }),
+    );
+
+    await client.markDriverArrived('ride-1', idempotencyKey: 'arrive-1');
+    await client.startRide('ride-1', idempotencyKey: 'start-1');
+
+    expect(requests[0].url.path, '/v1/rides/ride-1/arrived');
+    expect(requests[0].headers['idempotency-key'], 'arrive-1');
+    expect(requests[1].url.path, '/v1/rides/ride-1/start');
+    expect(requests[1].headers['idempotency-key'], 'start-1');
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
