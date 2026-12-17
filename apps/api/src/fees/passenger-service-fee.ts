@@ -12,6 +12,7 @@ export interface PassengerServiceFeeSnapshot {
   enabled: boolean;
   configVersion: number;
   baseMinor: number;
+  vatRateBps: number;
   vatMinor: number;
   totalMinor: number;
   currency: "TRY";
@@ -32,6 +33,7 @@ export function calculatePassengerServiceFee(
       enabled: false,
       configVersion: settings.version,
       baseMinor: 0,
+      vatRateBps: settings.vatRateBps,
       vatMinor: 0,
       totalMinor: 0,
       currency: "TRY",
@@ -53,6 +55,7 @@ export function calculatePassengerServiceFee(
     enabled: true,
     configVersion: settings.version,
     baseMinor: settings.amountMinor,
+    vatRateBps: settings.vatRateBps,
     vatMinor,
     totalMinor,
     currency: "TRY",
