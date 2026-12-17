@@ -59,6 +59,7 @@ class TagApiClient {
   // ignore: prefer_initializing_formals
   TagApiClient({
     required String baseUrl,
+    // ignore: prefer_initializing_formals
     required SessionTokenStore tokenStore,
     http.Client? client,
   })  : _baseUri = _validateBaseUri(baseUrl),
