@@ -68,7 +68,7 @@ test("meter device registration requires operations and approved active vehicle"
 test("only operations can approve a pending meter device", async () => {
   const { pool, calls } = fakePool();
   await new PostgresMeterEvidenceRepository(pool).approveDevice("meter-internal-1", "operations-1", now);
-  assert.ok(calls.some((call) => call.sql.startsWith("UPDATE meter_devices SET status = 'active'")));
+  assert.ok(calls.some((call) => call.sql.startsWith("UPDATE meter_devices md SET status = 'active'")));
   const unauthorized = fakePool({ actor: false });
   await assert.rejects(new PostgresMeterEvidenceRepository(unauthorized.pool).approveDevice("meter-internal-1", "support-1", now), /Forbidden/);
 });
