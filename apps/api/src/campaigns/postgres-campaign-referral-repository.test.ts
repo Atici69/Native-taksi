@@ -86,7 +86,7 @@ test("campaign list returns only active campaigns in the selected audience", asy
 test("campaign claims are idempotent for each user", async () => {
   const fresh = fakePool();
   const created = await new PostgresCampaignReferralRepository(fresh.pool).claimCampaign({
-    campaignId: "campaign-1", authenticatedUserId: "driver-1", audienceRole: "driver", now,
+    campaignId: "campaign-1", authenticatedUserId: "driver-1", audienceRoles: ["driver"], now,
   });
   assert.deepEqual(created, { claimId: "claim-new", replayed: false });
   const existing = fakePool({ existingClaim: true });
