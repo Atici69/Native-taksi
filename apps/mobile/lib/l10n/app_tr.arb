@@ -93,5 +93,11 @@
   "rideCancelledStatus": "Yolculuk iptal edildi.",
   "rideStatusFromServer": "Durum bilgisi sunucudan alınır.",
   "cancelRideRequest": "Çağrıyı iptal et",
-  "activeRideExists": "Devam eden bir yolculuğun var. Yeni çağrı oluşturmadan önce mevcut yolculuğu tamamla veya iptal et."
+  "activeRideExists": "Devam eden bir yolculuğun var. Yeni çağrı oluşturmadan önce mevcut yolculuğu tamamla veya iptal et.",
+  "chooseDestination": "Varış noktasını seç",
+  "mapProviderNotConfigured": "Harita sağlayıcısı yapılandırılmamış. Derleme sırasında MAP_TILE_URL_TEMPLATE ve MAP_ATTRIBUTION tanımlanmalıdır.",
+  "tapMapToChooseDestination": "Varış noktasını seçmek için haritaya dokun veya varış noktası olmadan devam et.",
+  "destination": "Varış noktası",
+  "continueWithoutDestination": "Varış noktası olmadan devam et",
+  "confirmDestination": "Varış noktasını onayla"
 }
