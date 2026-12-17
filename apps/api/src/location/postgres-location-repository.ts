@@ -44,6 +44,20 @@ export class PostgresDriverLocationRepository {
       await client.query("BEGIN");
       const eligible = await client.query("SELECT 1 FROM driver_applications da JOIN vehicles v ON v.driver_user_id = da.user_id JOIN user_roles ur ON ur.user_id = da.user_id AND ur.role = 'driver' JOIN driver_location_consents lc ON lc.driver_user_id = da.user_id AND lc.granted_at IS NOT NULL AND lc.revoked_at IS NULL WHERE da.user_id = $1 AND da.status = 'approved' AND v.id = $2 AND v.approval_status = 'approved' AND v.is_active = true LIMIT 1 FOR UPDATE OF da, v", [authenticatedDriverId, vehicleId]);
       if (eligible.rowCount !== 1) throw new Error("Driver, vehicle and location consent must all be approved before going online.");
+      const wallet = await client.query<{ id: string }>(
+        "SELECT id FROM wallet_accounts WHERE owner_user_id = $1 AND account_kind = 'driver_available' AND is_active = true FOR UPDATE",
+        [authenticatedDriverId],
+      );
+      const walletAccountId = wallet.rows[0]?.id;
+      if (!walletAccountId) throw new Error("Driver wallet must be provisioned and active before going online.");
+      const balance = await client.query<{ balance_minor: string }>(
+        "SELECT COALESCE(sum(CASE direction WHEN 'credit' THEN amount_minor ELSE -amount_minor END), 0)::text AS balance_minor FROM wallet_entries WHERE account_id = $1",
+        [walletAccountId],
+      );
+      const balanceMinor = Number(balance.rows[0]?.balance_minor ?? "0");
+      if (!Number.isSafeInteger(balanceMinor) || balanceMinor <= 0) {
+        throw new Error("Driver wallet balance must be positive before going online.");
+      }
       await client.query("INSERT INTO driver_presence (driver_user_id, vehicle_id, status, changed_at) VALUES ($1, $2, 'online', now()) ON CONFLICT (driver_user_id) DO UPDATE SET vehicle_id = EXCLUDED.vehicle_id, status = 'online', changed_at = now()", [authenticatedDriverId, vehicleId]);
       await client.query("COMMIT");
     } catch (error) {
