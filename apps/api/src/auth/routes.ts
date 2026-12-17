@@ -63,6 +63,7 @@ export async function registerAuthRoutes(
     try {
       const result = await dependencies.service.verifyOtp({
         ...parsed.data,
+        ipAddress: request.ip,
         now: new Date(),
       });
       if (result.status !== "verified") {
