@@ -217,6 +217,37 @@ void main() {
     client.close();
   });
 
+  test('driver wallet ledger requests only driver account history', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'entries': [{
+            'entryId': 'entry-1',
+            'journalId': 'journal-1',
+            'eventType': 'dealer_topup',
+            'externalReference': 'TOPUP-1',
+            'direction': 'credit',
+            'amountMinor': 50000,
+            'currency': 'TRY',
+            'createdAt': '2026-12-17T12:00:00.000Z',
+          }],
+        }), 200);
+      }),
+    );
+
+    final ledger = await client.walletLedger(accountKind: 'driver_available', limit: 5);
+
+    expect(captured?.url.path, '/v1/wallet/ledger');
+    expect(captured?.url.queryParameters['accountKind'], 'driver_available');
+    expect(captured?.url.queryParameters['limit'], '5');
+    expect(ledger['entries'], isA<List<dynamic>>());
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
