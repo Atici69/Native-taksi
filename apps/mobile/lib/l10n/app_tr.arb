@@ -99,5 +99,15 @@
   "tapMapToChooseDestination": "Varış noktasını seçmek için haritaya dokun veya varış noktası olmadan devam et.",
   "destination": "Varış noktası",
   "continueWithoutDestination": "Varış noktası olmadan devam et",
-  "confirmDestination": "Varış noktasını onayla"
+  "confirmDestination": "Varış noktasını onayla",
+  "rideChat": "Yolculuk mesajları",
+  "close": "Kapat",
+  "noMessagesYet": "Henüz mesaj yok. İlk mesajı gönderebilirsin.",
+  "messagePlaceholder": "Mesajını yaz…",
+  "sendMessage": "Mesaj gönder",
+  "messageSendFailed": "Mesaj gönderilemedi. Tekrar dene.",
+  "messagesLoadFailed": "Mesajlar yüklenemedi.",
+  "translationPending": "Çeviri bekleniyor; orijinal mesaj gösteriliyor.",
+  "youLabel": "Sen",
+  "otherLabel": "Karşı taraf"
 }
