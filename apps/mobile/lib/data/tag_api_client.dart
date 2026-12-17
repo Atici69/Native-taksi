@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:math';
 
@@ -55,11 +56,8 @@ class ApiException implements Exception {
 }
 
 class TagApiClient {
-  // Keep the public parameter name stable while retaining a private field.
-  // ignore: prefer_initializing_formals
   TagApiClient({
     required String baseUrl,
-    // ignore: prefer_initializing_formals
     required SessionTokenStore tokenStore,
     http.Client? client,
   })  : _baseUri = _validateBaseUri(baseUrl),
