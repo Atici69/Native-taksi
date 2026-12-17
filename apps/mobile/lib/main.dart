@@ -9,6 +9,7 @@ import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'map/destination_picker.dart';
 import 'messaging/ride_chat_sheet.dart';
+import 'admin/passenger_service_fee_admin_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -137,6 +138,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
   String? _currentUserId;
+  bool _isSystemAdmin = false;
 
   bool get _isDriver => _mode == AppMode.driver;
 
@@ -152,8 +154,14 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     try {
       final user = await widget.gateway.currentUser();
       final userId = user['id']?.toString();
-      if (mounted && userId != null && userId.isNotEmpty) {
-        setState(() => _currentUserId = userId);
+      final rawRoles = user['roles'];
+      final isSystemAdmin = rawRoles is List &&
+          rawRoles.map((role) => role.toString()).contains('system_admin');
+      if (mounted) {
+        setState(() {
+          _currentUserId = userId;
+          _isSystemAdmin = isSystemAdmin;
+        });
       }
     } catch (_) {
       // The authenticated ride API still enforces participant identity.
@@ -210,6 +218,12 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           ],
         ),
         actions: [
+          if (_isSystemAdmin)
+            IconButton(
+              tooltip: l10n.adminPanel,
+              onPressed: _openPassengerServiceFeeAdmin,
+              icon: const Icon(Icons.admin_panel_settings_outlined),
+            ),
           PopupMenuButton<Locale>(
             tooltip: l10n.language,
             icon: const Icon(Icons.language),
@@ -581,6 +595,29 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       });
       _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
     }
+  }
+
+  Future<void> _openPassengerServiceFeeAdmin() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => PassengerServiceFeeAdminSheet(
+        loadSettings: widget.gateway.passengerServiceFeeSettings,
+        saveSettings: ({
+          required bool enabled,
+          required int amountMinor,
+          required int vatRateBps,
+          required String reason,
+        }) =>
+            widget.gateway.updatePassengerServiceFeeSettings(
+          enabled: enabled,
+          amountMinor: amountMinor,
+          vatRateBps: vatRateBps,
+          reason: reason,
+        ),
+      ),
+    );
   }
 
   Future<void> _openRideChat(String rideId) async {
