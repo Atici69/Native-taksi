@@ -372,6 +372,27 @@ class TagApiClient {
   Future<Map<String, dynamic>> notifications({int limit = 30}) =>
       _request('GET', '/v1/notifications?limit=$limit');
 
+  Future<void> registerPushToken({
+    required String platform,
+    required String token,
+  }) async {
+    if (!const {'android', 'ios'}.contains(platform) || token.trim().length < 32 ||
+        token.length > 4096) {
+      throw ArgumentError('Push token registration is invalid.');
+    }
+    await _request('POST', '/v1/me/push-token', body: {
+      'platform': platform,
+      'token': token,
+    });
+  }
+
+  Future<void> revokePushToken(String token) async {
+    if (token.trim().length < 32 || token.length > 4096) {
+      throw ArgumentError('Push token revocation is invalid.');
+    }
+    await _request('DELETE', '/v1/me/push-token', body: {'token': token});
+  }
+
   Future<Map<String, dynamic>> driverWallet() =>
       _request('GET', '/v1/driver/wallet');
 
