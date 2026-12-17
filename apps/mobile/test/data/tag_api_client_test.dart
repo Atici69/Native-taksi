@@ -168,6 +168,35 @@ void main() {
     client.close();
   });
 
+  test('driver vehicle list reads server approval and active state', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({
+          'vehicles': [{
+            'vehicleId': 'vehicle-1',
+            'plateNumber': '34ABC123',
+            'make': 'Toyota',
+            'model': 'Corolla',
+            'modelYear': 2022,
+            'approvalStatus': 'approved',
+            'active': true,
+          }],
+        }), 200);
+      }),
+    );
+
+    final vehicles = await client.listDriverVehicles();
+
+    expect(captured?.url.path, '/v1/driver/vehicles');
+    expect(vehicles.single['approvalStatus'], 'approved');
+    expect(vehicles.single['active'], true);
+    client.close();
+  });
+
   test('API error is surfaced with status and stable error code', () async {
     final client = TagApiClient(
       baseUrl: 'https://api.tagtaksi.example',
