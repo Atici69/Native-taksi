@@ -43,3 +43,10 @@ flutter run
 - Uygulama açılırken mevcut oturum sunucuda doğrulanır; erişim anahtarı süresi dolmuşsa yenileme akışı denenir.
 - Gerçek SMS girişi için backend'de OTP/SMS ağ geçidi ayarları da yapılandırılmış olmalıdır. Sunucu veya SMS sağlayıcısı hazır değilse giriş başarılıymış gibi gösterilmez.
 - Giriş ekranı Türkçe, İngilizce ve Arapça dil seçeneklerini destekler.
+
+
+## Yolcu taksi çağrısı
+
+- Yolcu, konum kullanım açıklamasını onayladıktan sonra cihazın güncel GPS koordinatı sunucuya gönderilir.
+- Çağrı, sunucu tarafında idempotency anahtarıyla oluşturulur; uygulama taksimetre ücreti hesaplamaz.
+- Bu ilk entegrasyon yalnızca alım konumunu gönderir. Varış noktası seçimi, canlı harita ve sürücü yaklaşma takibi ayrı geliştirme adımlarıdır.
