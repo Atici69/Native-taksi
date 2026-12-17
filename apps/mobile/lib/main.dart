@@ -412,61 +412,64 @@ class _DriverStatusCard extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(
-              online ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-              color: online ? Colors.green : Colors.grey,
-              size: 30,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    online ? l10n.online : l10n.offline,
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            Row(
+              children: [
+                Icon(
+                  online ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  color: online ? Colors.green : Colors.grey,
+                  size: 30,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        online ? l10n.online : l10n.offline,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(l10n.readyForTrips),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(l10n.readyForTrips),
-                ],
-              ),
+                ),
+                Switch(value: online, onChanged: loadingVehicles ? null : onChanged),
+              ],
             ),
-            Switch(value: online, onChanged: loadingVehicles ? null : onChanged),
+            if (loadingVehicles) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+            ],
+            if (vehicles.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: selectedVehicleId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: l10n.vehicleSelection,
+                  border: const OutlineInputBorder(),
+                ),
+                items: vehicles.map((vehicle) {
+                  final id = vehicle['vehicleId']?.toString() ?? '';
+                  final plate = vehicle['plateNumber']?.toString() ?? '';
+                  final make = vehicle['make']?.toString() ?? '';
+                  final model = vehicle['model']?.toString() ?? '';
+                  return DropdownMenuItem<String>(
+                    value: id,
+                    child: Text('$plate • $make $model'),
+                  );
+                }).toList(growable: false),
+                onChanged: online || loadingVehicles ? null : onVehicleChanged,
+              ),
+            ] else if (!loadingVehicles) ...[
+              const SizedBox(height: 12),
+              Text(l10n.vehicleApprovalRequired),
+            ],
           ],
         ),
-        if (loadingVehicles) ...[
-          const SizedBox(height: 12),
-          const LinearProgressIndicator(),
-        ],
-        if (vehicles.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: selectedVehicleId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              labelText: l10n.vehicleSelection,
-              border: const OutlineInputBorder(),
-            ),
-            items: vehicles.map((vehicle) {
-              final id = vehicle['vehicleId']?.toString() ?? '';
-              final plate = vehicle['plateNumber']?.toString() ?? '';
-              final make = vehicle['make']?.toString() ?? '';
-              final model = vehicle['model']?.toString() ?? '';
-              return DropdownMenuItem<String>(
-                value: id,
-                child: Text('$plate • $make $model'),
-              );
-            }).toList(growable: false),
-            onChanged: online || loadingVehicles ? null : onVehicleChanged,
-          ),
-        ] else if (!loadingVehicles) ...[
-          const SizedBox(height: 12),
-          Text(l10n.vehicleApprovalRequired),
-        ],
-      ],
-    ),
       ),
     );
   }
