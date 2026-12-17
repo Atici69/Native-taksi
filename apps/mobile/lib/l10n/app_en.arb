@@ -92,5 +92,6 @@
   "rideCompletedStatus": "Ride completed.",
   "rideCancelledStatus": "Ride cancelled.",
   "rideStatusFromServer": "Status is retrieved from the server.",
-  "cancelRideRequest": "Cancel request"
+  "cancelRideRequest": "Cancel request",
+  "activeRideExists": "You already have an active ride. Complete or cancel it before requesting another."
 }
