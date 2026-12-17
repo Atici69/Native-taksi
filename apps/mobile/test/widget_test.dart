@@ -197,6 +197,23 @@ class FakeAuthGateway implements AuthGateway {
     return passengerServiceFeeSettings();
   }
 
+  final List<Map<String, dynamic>> testNotifications = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> notifications({int limit = 30}) async =>
+      testNotifications.take(limit).toList(growable: false);
+
+  @override
+  Future<void> markNotificationRead(String notificationId) async {
+    final index = testNotifications.indexWhere((item) => item['id'] == notificationId);
+    if (index >= 0) {
+      testNotifications[index] = {
+        ...testNotifications[index],
+        'readAt': DateTime.utc(2026, 12, 18),
+      };
+    }
+  }
+
   @override
   Future<void> cancelRide(String rideId, {required String reason}) async {
     cancelledRideId = rideId;
