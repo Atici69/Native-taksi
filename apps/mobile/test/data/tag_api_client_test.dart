@@ -471,8 +471,8 @@ void main() {
       tokenStore: FakeTokenStore(),
       client: MockClient((_) async => http.Response('', 204)),
     );
-    expect(
-      () => client.registerPushToken(platform: 'web', token: 'x' * 64),
+    await expectLater(
+      client.registerPushToken(platform: 'web', token: 'x' * 64),
       throwsArgumentError,
     );
     client.close();
