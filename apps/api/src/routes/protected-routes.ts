@@ -17,6 +17,7 @@ import { PostgresRideMessagingRepository } from "../messaging/postgres-ride-mess
 import type { TranslationProvider } from "../messaging/translation-provider.js";
 import { PostgresDriverOnboardingRepository, type DriverDocumentType } from "../identity/driver-onboarding.js";
 import type { PrivateDocumentStorageProvider } from "../identity/private-document-storage.js";
+import { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -32,6 +33,7 @@ export interface ProtectedRouteDependencies {
   messaging?: { repository: PostgresRideMessagingRepository; translator?: TranslationProvider };
   driverOnboarding: PostgresDriverOnboardingRepository;
   documentStorage?: PrivateDocumentStorageProvider;
+  dealerWallet: PostgresDealerWalletRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -186,6 +188,106 @@ export async function registerProtectedRoutes(
     return reply.code(204).send();
   });
 
+
+  app.post("/v1/admin/dealers/:dealerId/drivers/:driverId/assign", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ dealerId: z.string().uuid(), driverId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const result = await dependencies.dealerWallet.assignDriver({
+        ...params.data,
+        authenticatedOperationsId: user.userId,
+        now: new Date(),
+      });
+      return reply.code(result.replayed ? 200 : 201).send(result);
+    } catch {
+      return reply.code(409).send({ error: "dealer_assignment_rejected" });
+    }
+  });
+
+  app.post("/v1/admin/dealer-assignments/:assignmentId/revoke", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "operations")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ assignmentId: z.string().uuid() }).safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.dealerWallet.revokeAssignment({
+        assignmentId: params.data.assignmentId,
+        authenticatedOperationsId: user.userId,
+        now: new Date(),
+      });
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "dealer_assignment_revoke_rejected" });
+    }
+  });
+
+  app.get("/v1/dealer/drivers", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "dealer")) return reply.code(403).send({ error: "forbidden" });
+    const drivers = await dependencies.dealerWallet.listAssignedDrivers(user.userId);
+    return { drivers };
+  });
+
+  app.get("/v1/dealer/wallet", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "dealer")) return reply.code(403).send({ error: "forbidden" });
+    const balanceMinor = await dependencies.dealerWallet.getWalletBalance(user.userId, "dealer_clearing");
+    return { balanceMinor, currency: "TRY" };
+  });
+
+  app.get("/v1/driver/wallet", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const balanceMinor = await dependencies.dealerWallet.getWalletBalance(user.userId, "driver_available");
+    return { balanceMinor, currency: "TRY" };
+  });
+
+  app.get("/v1/wallet/ledger", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    const query = z.object({
+      accountKind: z.enum(["driver_available", "dealer_clearing"]),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "invalid_request" });
+    if (query.data.accountKind === "driver_available" && !hasRole(user, "driver")) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    if (query.data.accountKind === "dealer_clearing" && !hasRole(user, "dealer")) {
+      return reply.code(403).send({ error: "forbidden" });
+    }
+    const entries = await dependencies.dealerWallet.getLedgerHistory({
+      ownerUserId: user.userId,
+      accountKind: query.data.accountKind,
+      limit: query.data.limit,
+    });
+    return { entries };
+  });
+
+  app.get("/v1/dealer/drivers/:driverId/wallet/ledger", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "dealer")) return reply.code(403).send({ error: "forbidden" });
+    const params = z.object({ driverId: z.string().uuid() }).safeParse(request.params);
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }).safeParse(request.query);
+    if (!params.success || !query.success) return reply.code(400).send({ error: "invalid_request" });
+    if (!await dependencies.dealerWallet.canDealerAccessDriver(user.userId, params.data.driverId)) {
+      return reply.code(404).send({ error: "driver_not_found" });
+    }
+    const entries = await dependencies.dealerWallet.getLedgerHistory({
+      ownerUserId: params.data.driverId,
+      accountKind: "driver_available",
+      limit: query.data.limit,
+    });
+    return { entries };
+  });
 
   app.post("/v1/driver/applications", async (request, reply) => {
     const user = await authenticate(request, reply, dependencies.auth);
