@@ -35,6 +35,12 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Generate native Android and iOS host projects
+        run: |
+          if [ ! -d android ] || [ ! -d ios ]; then
+            flutter create --platforms=android,ios --org com.tagtaksi --project-name tag_taksi --no-pub .
+          fi
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -43,3 +49,14 @@ jobs:
 
       - name: Unit and widget tests
         run: flutter test --reporter expanded
+
+      - name: Build installable Android debug APK
+        run: flutter build apk --debug
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tag-taksi-debug-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
