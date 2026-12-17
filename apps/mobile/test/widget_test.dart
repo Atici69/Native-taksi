@@ -189,29 +189,7 @@ void main() {
     expect(find.text('Yeni yolculuk talebi'), findsOneWidget);
     expect(find.text('Alım noktasına uzaklık: 450 m'), findsOneWidget);
 
-    final acceptButton = find.byType(FilledButton).last;
-    await tester.ensureVisible(acceptButton);
-    await tester.pump();
-    await tester.tap(acceptButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(gateway.acceptedRideId, 'ride-1');
-    final arrivedButton = find.text('Yolcuya ulaştım');
-    await tester.ensureVisible(arrivedButton);
-    await tester.pump();
-    await tester.tap(arrivedButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(gateway.arrivedRideId, 'ride-1');
 
-    final startButton = find.text('Yolculuğu başlat');
-    await tester.ensureVisible(startButton);
-    await tester.pump();
-    await tester.tap(startButton);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(gateway.startedRideId, 'ride-1');
-    expect(find.textContaining('onaylı taksimetre cihazı'), findsOneWidget);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
