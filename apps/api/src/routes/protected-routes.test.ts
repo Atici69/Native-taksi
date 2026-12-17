@@ -144,4 +144,22 @@ test("meter completion is fail-closed until an authorized provider verifier is c
   assert.equal(response.statusCode, 503);
   await app.close();
 });
+test("ride participants can use authenticated chat endpoints", async () => {
+  const { app } = await createApp("passenger");
+  const sent = await app.inject({
+    method: "POST",
+    url: "/v1/rides/11111111-1111-4111-8111-111111111111/messages",
+    headers: { authorization: `Bearer ${token}`, "idempotency-key": "message-001" },
+    payload: { body: "Merhaba, geliyorum." },
+  });
+  assert.equal(sent.statusCode, 201);
+  const history = await app.inject({
+    method: "GET",
+    url: "/v1/rides/11111111-1111-4111-8111-111111111111/messages",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(history.statusCode, 200);
+  await app.close();
+});
+
 }
