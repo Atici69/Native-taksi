@@ -111,7 +111,7 @@ test("finalize upload stores only verified private object metadata and hash", as
 });
 
 test("application submission requires every mandatory document and a vehicle", async () => {
-  const { pool, calls } = fakePool();
+  const { pool, calls } = fakePool({ existingApplication: true });
   await new PostgresDriverOnboardingRepository(pool).submitApplication("driver-1", now);
   assert.ok(calls.some((sql) => sql.includes("status = 'submitted'")));
   const missing = fakePool({ missingDocuments: true });
