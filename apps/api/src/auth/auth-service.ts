@@ -30,7 +30,7 @@ export class AuthService {
     phoneE164: string;
     ipAddress: string;
     now: Date;
-    language?: "tr" | "en" | "ar";
+    language?: "tr" | "en" | "ar" | undefined;
   }): Promise<OtpChallengeReceipt> {
     const code = generateOtpCode();
     const challenge = await this.repository.createOtpChallenge({
