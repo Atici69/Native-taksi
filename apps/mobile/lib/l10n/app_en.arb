@@ -68,5 +68,7 @@
   "driverBackgroundOffline": "You were switched offline because the app moved to the background.",
   "walletBalance": "TAG Wallet balance",
   "walletBalanceRequired": "A positive TAG Wallet balance is required to go online. Contact your authorized dealer.",
-  "walletLoadFailed": "TAG Wallet balance could not be loaded."
+  "walletLoadFailed": "TAG Wallet balance could not be loaded.",
+  "walletMovements": "Recent wallet activity",
+  "noWalletMovements": "No wallet activity yet."
 }
