@@ -16,6 +16,8 @@ abstract interface class AuthGateway {
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
+    double? destinationLatitude,
+    double? destinationLongitude,
   });
   Future<List<Map<String, dynamic>>> listDriverVehicles();
   Future<List<Map<String, dynamic>>> driverOffers();
@@ -75,10 +77,14 @@ class TagApiAuthGateway implements AuthGateway {
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
+    double? destinationLatitude,
+    double? destinationLongitude,
   }) =>
       client.requestRide(
         pickupLatitude: pickupLatitude,
         pickupLongitude: pickupLongitude,
+        destinationLatitude: destinationLatitude,
+        destinationLongitude: destinationLongitude,
       );
 
   @override
