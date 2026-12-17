@@ -56,5 +56,11 @@
   "authVerifyFailed": "The code could not be verified. Check it and try again.",
   "apiConfigurationRequired": "The application server address is not configured. Set API_BASE_URL and rebuild the application.",
   "rideRequestCreated": "Your taxi request has been created.",
-  "rideRequestFailed": "The taxi request could not be created. Check your location and connection, then try again."
+  "rideRequestFailed": "The taxi request could not be created. Check your location and connection, then try again.",
+  "vehicleSelection": "Select your active vehicle",
+  "vehicleApprovalRequired": "An approved and active commercial vehicle is required to go online.",
+  "driverVehiclesFailed": "Vehicle information could not be loaded.",
+  "driverAvailabilityFailed": "Availability could not be changed. Check vehicle approval and TAG Wallet balance.",
+  "driverOnline": "You are now online.",
+  "driverOffline": "You are now offline."
 }
