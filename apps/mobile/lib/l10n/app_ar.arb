@@ -74,5 +74,15 @@
   "acceptRide": "قبول",
   "rideAccepted": "لقد قبلت طلب الرحلة.",
   "rideAcceptFailed": "تعذر قبول الرحلة. ربما انتهت صلاحيتها أو تم إسنادها إلى سائق آخر.",
-  "driverOffersFailed": "تعذر تحميل طلبات الرحلات الواردة."
+  "driverOffersFailed": "تعذر تحميل طلبات الرحلات الواردة.",
+  "driverArrived": "لقد وصلت إلى نقطة الالتقاط.",
+  "rideStatusUpdateFailed": "تعذر تحديث حالة الرحلة.",
+  "rideStarted": "بدأت الرحلة.",
+  "rideAcceptedStatus": "تم قبول الرحلة",
+  "driverArrivedStatus": "تم الوصول إلى نقطة الالتقاط",
+  "rideInProgressStatus": "الرحلة جارية",
+  "activeRideTitle": "الرحلة النشطة",
+  "markDriverArrived": "وصلت إلى الموقع",
+  "startRide": "ابدأ الرحلة",
+  "meterCompletionPending": "يلزم تكامل مع جهاز عداد أجرة معتمد لإكمال الرحلة. التطبيق لا يحسب الأجرة."
 }

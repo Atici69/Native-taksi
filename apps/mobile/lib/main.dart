@@ -118,6 +118,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _loadingOffers = false;
   bool _acceptingRide = false;
   List<Map<String, dynamic>> _driverOffers = [];
+  String? _activeRideId;
+  String? _activeRideStatus;
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
@@ -247,6 +249,14 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
                 onRefresh: _loadDriverOffers,
                 onAccept: _acceptRide,
               ),
+              if (_activeRideId != null) ...[
+                const SizedBox(height: 12),
+                _DriverActiveRideCard(
+                  status: _activeRideStatus ?? 'accepted',
+                  onArrived: _markDriverArrived,
+                  onStart: _startAcceptedRide,
+                ),
+              ],
               const SizedBox(height: 16),
             ],
             const _MapPlaceholder(),
@@ -430,6 +440,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       setState(() {
         _driverOffers = [];
         _acceptingRide = false;
+        _activeRideId = rideId;
+        _activeRideStatus = 'accepted';
       });
       _offersTimer?.cancel();
       _offersTimer = null;
@@ -440,6 +452,38 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       if (mounted) _showMessage(l10n.rideAcceptFailed);
     } finally {
       if (mounted) setState(() => _acceptingRide = false);
+    }
+  }
+
+  Future<void> _markDriverArrived() async {
+    final rideId = _activeRideId;
+    if (rideId == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await widget.gateway.markDriverArrived(rideId);
+      if (!mounted) return;
+      setState(() => _activeRideStatus = 'driver_arrived');
+      _showMessage(l10n.driverArrived);
+    } on ApiException {
+      if (mounted) _showMessage(l10n.rideStatusUpdateFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.rideStatusUpdateFailed);
+    }
+  }
+
+  Future<void> _startAcceptedRide() async {
+    final rideId = _activeRideId;
+    if (rideId == null) return;
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await widget.gateway.startRide(rideId);
+      if (!mounted) return;
+      setState(() => _activeRideStatus = 'in_progress');
+      _showMessage(l10n.rideStarted);
+    } on ApiException {
+      if (mounted) _showMessage(l10n.rideStatusUpdateFailed);
+    } catch (_) {
+      if (mounted) _showMessage(l10n.rideStatusUpdateFailed);
     }
   }
 
@@ -753,6 +797,47 @@ class _DriverOffersSection extends StatelessWidget {
                   ),
                 );
               }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DriverActiveRideCard extends StatelessWidget {
+  const _DriverActiveRideCard({
+    required this.status,
+    required this.onArrived,
+    required this.onStart,
+  });
+
+  final String status;
+  final VoidCallback onArrived;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final title = switch (status) {
+      'accepted' => l10n.rideAcceptedStatus,
+      'driver_arrived' => l10n.driverArrivedStatus,
+      'in_progress' => l10n.rideInProgressStatus,
+      _ => l10n.activeRideTitle,
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+            const SizedBox(height: 12),
+            if (status == 'accepted')
+              FilledButton(onPressed: onArrived, child: Text(l10n.markDriverArrived))
+            else if (status == 'driver_arrived')
+              FilledButton(onPressed: onStart, child: Text(l10n.startRide))
+            else if (status == 'in_progress')
+              Text(l10n.meterCompletionPending),
           ],
         ),
       ),

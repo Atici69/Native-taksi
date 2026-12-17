@@ -17,6 +17,8 @@ class FakeAuthGateway implements AuthGateway {
   double? lastLatitude;
   double? lastLongitude;
   String? acceptedRideId;
+  String? arrivedRideId;
+  String? startedRideId;
 
   @override
   Future<String?> readAccessToken() async => authenticated ? 'test-access' : null;
@@ -73,6 +75,16 @@ class FakeAuthGateway implements AuthGateway {
   @override
   Future<void> acceptRide(String rideId) async {
     acceptedRideId = rideId;
+  }
+
+  @override
+  Future<void> markDriverArrived(String rideId) async {
+    arrivedRideId = rideId;
+  }
+
+  @override
+  Future<void> startRide(String rideId) async {
+    startedRideId = rideId;
   }
 
   @override

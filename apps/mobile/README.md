@@ -65,3 +65,10 @@ flutter run
 - Sürücü çevrim içiyken aktif teklifler sunucudan 5 saniyede bir yenilenir; sürücü ayrıca elle yenileyebilir.
 - Teklifte alım noktasına uzaklık gösterilir. Uygulama teklif ekranında tahmini tutarı taksimetre ücreti gibi sunmaz.
 - Kabul işlemi backend'e idempotency anahtarıyla gönderilir; kabulü sunucu onaylamadan uygulama başarılı göstermez.
+
+
+## Sürücü aktif yolculuk adımları
+
+- Teklif kabul edilince aktif yolculuk kartı açılır.
+- Sürücü alım noktasına vardığını sunucuya bildirir ve ardından yolculuğu başlatır.
+- Uygulama taksimetre ücreti üretmez veya elle tamamlanmış ücret kabul etmez. Yolculuğun tamamlanması, doğrulanmış taksimetre cihazı entegrasyonu ve imzalı ölçüm kaydı hazır olana kadar kapalıdır.
