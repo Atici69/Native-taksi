@@ -74,5 +74,15 @@
   "acceptRide": "Kabul et",
   "rideAccepted": "Yolculuk talebini kabul ettin.",
   "rideAcceptFailed": "Yolculuk kabul edilemedi. Talep başka bir sürücüye verilmiş veya süresi dolmuş olabilir.",
-  "driverOffersFailed": "Gelen yolculuk talepleri alınamadı."
+  "driverOffersFailed": "Gelen yolculuk talepleri alınamadı.",
+  "driverArrived": "Yolcu alım noktasına ulaştın.",
+  "rideStatusUpdateFailed": "Yolculuk durumu güncellenemedi.",
+  "rideStarted": "Yolculuk başlatıldı.",
+  "rideAcceptedStatus": "Yolculuk kabul edildi.",
+  "driverArrivedStatus": "Alım noktasına ulaştın.",
+  "rideInProgressStatus": "Yolculuk devam ediyor.",
+  "activeRideTitle": "Aktif yolculuk",
+  "markDriverArrived": "Yolcuya ulaştım",
+  "startRide": "Yolculuğu başlat",
+  "meterCompletionPending": "Yolculuğu tamamlamak için onaylı taksimetre cihazı entegrasyonu gerekir. Uygulama ücret hesaplamaz."
 }
