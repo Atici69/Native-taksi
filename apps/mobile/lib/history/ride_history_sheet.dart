@@ -69,7 +69,9 @@ class _RideHistorySheetState extends State<RideHistorySheet> {
     final latitude = raw['latitude'];
     final longitude = raw['longitude'];
     if (latitude is! num || longitude is! num ||
-        !latitude.isFinite || !longitude.isFinite) return '—';
+        !latitude.isFinite || !longitude.isFinite) {
+      return '—';
+    }
     return '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
   }
 
