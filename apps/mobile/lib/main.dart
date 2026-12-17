@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'auth/auth_gate.dart';
 import 'data/tag_api_client.dart';
 import 'location/location_service.dart';
@@ -1048,6 +1049,12 @@ class _MapPlaceholderState extends State<_MapPlaceholder> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(Icons.map_outlined, size: 52, color: Color(0xFF8293A2)),
+          if (_position != null) ...[
+            const SizedBox(height: 12),
+            ConfiguredMapPreview(
+              center: LatLng(_position!.latitude, _position!.longitude),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
             l10n.mapPending,
