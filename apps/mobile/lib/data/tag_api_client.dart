@@ -69,13 +69,24 @@ class TagApiClient {
 
   static Uri _validateBaseUri(String value) {
     final uri = Uri.tryParse(value.trim());
-    if (uri == null || !uri.hasAuthority ||
-        !(uri.scheme == 'https' ||
-            (uri.scheme == 'http' &&
-                (uri.host == 'localhost' || uri.host == '10.0.2.2')))) {
-      throw ArgumentError('API_BASE_URL must use HTTPS (HTTP is allowed only for local development).');
+    final isLocalHttp = uri != null &&
+        uri.scheme == 'http' &&
+        (uri.host == 'localhost' || uri.host == '10.0.2.2');
+    final isSecureHttps = uri != null && uri.scheme == 'https';
+
+    if (uri == null ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        !(isSecureHttps || isLocalHttp)) {
+      throw ArgumentError(
+        'API_BASE_URL must be an HTTPS origin (HTTP is allowed only for localhost and Android emulator development).',
+      );
     }
-    return uri;
+    return uri.replace(path: '', query: null, fragment: null);
   }
 
   static String newIdempotencyKey() {
