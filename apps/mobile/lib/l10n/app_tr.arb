@@ -41,6 +41,6 @@
   "locationError": "Konum alınamadı. Tekrar dene.",
   "currentLocation": "Mevcut konum",
   "locationDisclosure": "Yakındaki taksileri bulmak ve yolculuk sırasında konumunu paylaşmak için konum izni gerekir. Konumun yalnızca ilgili özellikler açıkken kullanılır.",
-  "continue": "Devam et",
-  "cancel": "Vazgeç"
+  "cancel": "Vazgeç",
+  "continueAction": "Devam et"
 }
