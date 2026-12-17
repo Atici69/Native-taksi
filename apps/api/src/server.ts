@@ -1,13 +1,37 @@
 import { Pool } from "pg";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { PostgresAuthRepository } from "./auth/postgres-auth-repository.js";
+import { PostgresDriverLocationRepository } from "./location/postgres-location-repository.js";
+import { PostgresRideDispatchRepository } from "./dispatch/postgres-ride-acceptance.js";
+import { PostgresRideRequestRepository } from "./rides/postgres-ride-request-repository.js";
+import { PostgresDriverReviewRepository } from "./admin/postgres-driver-review-repository.js";
+import { PostgresWalletTopUpRepository } from "./wallet/postgres-top-up-repository.js";
+import { PostgresWalletAccountProvisioningRepository } from "./wallet/postgres-account-provisioning.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
   ? new Pool({ connectionString: config.DATABASE_URL, max: 10, connectionTimeoutMillis: 5_000 })
   : undefined;
 
-const app = await buildApp({ config, ...(pool ? { pool } : {}) });
+const authRepository = pool ? new PostgresAuthRepository(pool) : undefined;
+const protectedRoutes = pool && authRepository
+  ? {
+      auth: authRepository,
+      locations: new PostgresDriverLocationRepository(pool),
+      rideDispatch: new PostgresRideDispatchRepository(pool),
+      rideRequests: new PostgresRideRequestRepository(pool),
+      driverReviews: new PostgresDriverReviewRepository(pool),
+      walletTopUps: new PostgresWalletTopUpRepository(pool),
+      walletProvisioning: new PostgresWalletAccountProvisioningRepository(pool),
+    }
+  : undefined;
+
+const app = await buildApp({
+  config,
+  ...(pool ? { pool } : {}),
+  ...(protectedRoutes ? { protectedRoutes } : {}),
+});
 
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
