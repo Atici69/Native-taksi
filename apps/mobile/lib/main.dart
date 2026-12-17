@@ -119,6 +119,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _driverOnline = false;
   bool _requestingTaxi = false;
   bool _loadingVehicles = false;
+  bool _loadingWallet = false;
+  int? _driverWalletBalanceMinor;
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
 
@@ -218,14 +220,18 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
               mode: _mode,
               onChanged: (mode) {
                 setState(() => _mode = mode);
-                if (mode == AppMode.driver) _loadDriverVehicles();
+                if (mode == AppMode.driver) {
+                  _loadDriverVehicles();
+                  _loadDriverWallet();
+                }
               },
             ),
             const SizedBox(height: 18),
             if (_isDriver) ...[
               _DriverStatusCard(
                 online: _driverOnline,
-                loadingVehicles: _loadingVehicles || _changingPresence,
+                loadingVehicles: _loadingVehicles || _loadingWallet || _changingPresence,
+                walletBalanceMinor: _driverWalletBalanceMinor,
                 vehicles: _driverVehicles
                     .where((vehicle) => vehicle['approvalStatus'] == 'approved')
                     .toList(growable: false),
@@ -286,6 +292,24 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     );
   }
 
+  Future<void> _loadDriverWallet() async {
+    if (_loadingWallet) return;
+    setState(() => _loadingWallet = true);
+    try {
+      final response = await widget.gateway.driverWallet();
+      final rawBalance = response['balanceMinor'];
+      final balance = rawBalance is num ? rawBalance.toInt() : int.tryParse(rawBalance?.toString() ?? '');
+      if (balance == null || balance < 0) {
+        throw const FormatException('Invalid driver wallet balance.');
+      }
+      if (mounted) setState(() => _driverWalletBalanceMinor = balance);
+    } catch (_) {
+      if (mounted) _showMessage(AppLocalizations.of(context)!.walletLoadFailed);
+    } finally {
+      if (mounted) setState(() => _loadingWallet = false);
+    }
+  }
+
   Future<void> _loadDriverVehicles() async {
     if (_loadingVehicles) return;
     setState(() => _loadingVehicles = true);
@@ -319,6 +343,13 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     if (_changingPresence) return;
     if (online && _selectedVehicleId == null) {
       _showMessage(l10n.vehicleApprovalRequired);
+      return;
+    }
+    if (online && _driverWalletBalanceMinor == null) {
+      await _loadDriverWallet();
+    }
+    if (online && (_driverWalletBalanceMinor ?? 0) <= 0) {
+      _showMessage(l10n.walletBalanceRequired);
       return;
     }
 
@@ -519,6 +550,7 @@ class _DriverStatusCard extends StatelessWidget {
   const _DriverStatusCard({
     required this.online,
     required this.loadingVehicles,
+    required this.walletBalanceMinor,
     required this.vehicles,
     required this.selectedVehicleId,
     required this.onVehicleChanged,
@@ -527,6 +559,7 @@ class _DriverStatusCard extends StatelessWidget {
 
   final bool online;
   final bool loadingVehicles;
+  final int? walletBalanceMinor;
   final List<Map<String, dynamic>> vehicles;
   final String? selectedVehicleId;
   final ValueChanged<String?> onVehicleChanged;
@@ -541,6 +574,15 @@ class _DriverStatusCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                l10n.walletBalance + ': ' + (walletBalanceMinor == null
+                    ? '—'
+                    : formatTryMinor(walletBalanceMinor!)),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
             Row(
               children: [
                 Icon(
