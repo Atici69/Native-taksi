@@ -591,9 +591,11 @@ void main() {
     await tester.ensureVisible(onlineSwitch);
     await tester.pump();
     await tester.tap(onlineSwitch);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Devam et'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(authGateway.lastOnline, isTrue);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -618,10 +620,12 @@ void main() {
     await tester.ensureVisible(onlineSwitch);
     await tester.pump();
     await tester.tap(onlineSwitch);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     await tester.tap(find.text('Devam et'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Arka plan konum izni gerekli'), findsOneWidget);
     expect(authGateway.lastOnline, isNull);
