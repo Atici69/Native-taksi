@@ -240,16 +240,12 @@ export class PostgresRideMessagingRepository {
         );
         translatedCount += 1;
       } catch {
-        const exhausted = item.attempt_count >= item.max_attempts;
         const nextAttempt = new Date(now.getTime() +
           retryDelaySeconds(item.attempt_count) * 1000);
         await this.pool.query(
           "UPDATE ride_message_translations SET status = 'failed', locked_at = NULL, next_attempt_at = $2 WHERE id = $1 AND locked_at = $3",
           [item.id, nextAttempt, now],
         );
-        if (exhausted) {
-          // The attempt counter prevents any further claims after the configured limit.
-        }
       }
     }
     return translatedCount;
