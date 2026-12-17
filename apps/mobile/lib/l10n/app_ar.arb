@@ -109,5 +109,9 @@
   "messagesLoadFailed": "تعذر تحميل الرسائل.",
   "translationPending": "الترجمة قيد الانتظار؛ يتم عرض الرسالة الأصلية.",
   "youLabel": "أنت",
-  "otherLabel": "الطرف الآخر"
+  "otherLabel": "الطرف الآخر",
+  "meterFare": "أجرة عداد التاكسي",
+  "passengerServiceFee": "رسوم خدمة TAG Taksi",
+  "serviceFeeVat": "ضريبة القيمة المضافة على رسوم الخدمة",
+  "serviceFeeTotal": "إجمالي رسوم الخدمة"
 }
