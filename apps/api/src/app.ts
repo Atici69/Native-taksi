@@ -3,14 +3,16 @@ import helmet from "@fastify/helmet";
 import { Pool } from "pg";
 import type { AppConfig } from "./config.js";
 import { registerAuthRoutes, type AuthRouteDependencies } from "./auth/routes.js";
+import { registerProtectedRoutes, type ProtectedRouteDependencies } from "./routes/protected-routes.js";
 
 export interface AppDependencies {
   config: AppConfig;
   pool?: Pool;
   auth?: AuthRouteDependencies;
+  protectedRoutes?: ProtectedRouteDependencies;
 }
 
-export async function buildApp({ config, pool, auth }: AppDependencies): Promise<FastifyInstance> {
+export async function buildApp({ config, pool, auth, protectedRoutes }: AppDependencies): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.NODE_ENV !== "test",
     trustProxy: false,
@@ -21,6 +23,7 @@ export async function buildApp({ config, pool, auth }: AppDependencies): Promise
 
 
   if (auth) await registerAuthRoutes(app, auth);
+  if (protectedRoutes) await registerProtectedRoutes(app, protectedRoutes);
 
   app.get("/health/live", async () => ({
     status: "ok",
