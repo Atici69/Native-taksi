@@ -20,7 +20,7 @@ import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
 const token = "a".repeat(40);
 
-async function createApp(role: "passenger" | "driver" | "dealer" | "operations" | "system_admin") {
+async function createApp(role: "passenger" | "driver" | "dealer" | "operations" | "system_admin", withMeterEvidence = true) {
   const calls: Array<{ method: string; input?: unknown }> = [];
   const auth = {
     authenticateAccessToken: async () => ({
@@ -33,6 +33,7 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations" 
   } as unknown as PostgresAuthRepository;
   const protectedRoutes: ProtectedRouteDependencies = {
     auth,
+    ...(withMeterEvidence ? { meterEvidence: { repository: {} as never, verifier: {} as never } } : {}),
     locations: {
       setLocationConsent: async (...args: unknown[]) => calls.push({ method: "consent", input: args }),
       setOnline: async (...args: unknown[]) => calls.push({ method: "online", input: args }),
@@ -180,6 +181,19 @@ test("system admin can enable 10 percent driver service fee after configuring VA
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().enabled, true);
   assert.equal(response.json().rateBps, 1000);
+  await app.close();
+});
+
+test("system admin cannot enable driver service fee before verified meter provider is configured", async () => {
+  const { app } = await createApp("system_admin", false);
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/v1/admin/driver-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { enabled: true, rateBps: 1000, vatRateBps: 2000, reason: "provider missing" },
+  });
+  assert.equal(response.statusCode, 409);
+  assert.equal(response.json().error, "verified_meter_provider_required");
   await app.close();
 });
 
