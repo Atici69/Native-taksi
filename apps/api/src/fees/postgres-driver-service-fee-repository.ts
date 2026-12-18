@@ -181,9 +181,14 @@ export class PostgresDriverServiceFeeRepository {
       const row = existing.rows[0];
       if (!row) throw new Error("Driver service fee snapshot could not be persisted.");
       persisted = mapSnapshot(row);
-      if (persisted.totalMinor !== snapshot.totalMinor ||
+      if (persisted.enabled !== snapshot.enabled ||
         persisted.configVersion !== snapshot.configVersion ||
-        persisted.meterFareMinor !== snapshot.meterFareMinor) {
+        persisted.rateBps !== snapshot.rateBps ||
+        persisted.vatRateBps !== snapshot.vatRateBps ||
+        persisted.meterFareMinor !== snapshot.meterFareMinor ||
+        persisted.baseMinor !== snapshot.baseMinor ||
+        persisted.vatMinor !== snapshot.vatMinor ||
+        persisted.totalMinor !== snapshot.totalMinor) {
         throw new Error("Existing driver service fee snapshot does not match the immutable ride quote.");
       }
     }
@@ -219,6 +224,7 @@ export class PostgresDriverServiceFeeRepository {
         [idempotencyKey],
       );
       let journalId = existingJournal.rows[0]?.id;
+      let createdEntries = false;
       if (existingJournal.rows[0]) {
         if (existingJournal.rows[0].event_type !== "wallet.driver_service_fee" ||
           existingJournal.rows[0].external_reference !== externalReference) {
@@ -233,9 +239,16 @@ export class PostgresDriverServiceFeeRepository {
       }
       if (!journalId) throw new Error("Driver service fee journal could not be created.");
 
-      const entryCount = await client.query<{ entry_count: string; debit_total: string; credit_total: string }>(
-        "SELECT count(*)::text AS entry_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit'), 0)::text AS debit_total, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit'), 0)::text AS credit_total FROM wallet_entries WHERE journal_id = $1",
-        [journalId],
+      const entryCount = await client.query<{
+        entry_count: string;
+        debit_total: string;
+        credit_total: string;
+        driver_debit_count: string;
+        revenue_credit_count: string;
+        vat_credit_count: string;
+      }>(
+        "SELECT count(*)::text AS entry_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit'), 0)::text AS debit_total, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit'), 0)::text AS credit_total, count(*) FILTER (WHERE direction = 'debit' AND account_id = $2)::text AS driver_debit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $3)::text AS revenue_credit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $4)::text AS vat_credit_count FROM wallet_entries WHERE journal_id = $1",
+        [journalId, driverAccountId, revenueAccountId, vatAccountId],
       );
       if (Number(entryCount.rows[0]?.entry_count ?? "0") === 0) {
         await client.query(
@@ -248,14 +261,24 @@ export class PostgresDriverServiceFeeRepository {
             [journalId, vatAccountId, persisted.vatMinor],
           );
         }
-      } else if (Number(entryCount.rows[0].debit_total) !== persisted.totalMinor ||
-        Number(entryCount.rows[0].credit_total) !== persisted.totalMinor) {
-        throw new Error("Existing driver service fee journal is not balanced with its immutable snapshot.");
+        createdEntries = true;
+      } else {
+        const expectedEntries = persisted.vatMinor > 0 ? 3 : 2;
+        if (Number(entryCount.rows[0].entry_count) !== expectedEntries ||
+          Number(entryCount.rows[0].debit_total) !== persisted.totalMinor ||
+          Number(entryCount.rows[0].credit_total) !== persisted.totalMinor ||
+          Number(entryCount.rows[0].driver_debit_count) !== 1 ||
+          Number(entryCount.rows[0].revenue_credit_count) !== 1 ||
+          Number(entryCount.rows[0].vat_credit_count) !== (persisted.vatMinor > 0 ? 1 : 0)) {
+          throw new Error("Existing driver service fee journal is not balanced with its immutable snapshot.");
+        }
       }
-      await client.query(
-        "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1, 'wallet.driver_service_fee_posted', 'ride', $2, jsonb_build_object('baseMinor', $3::bigint, 'vatMinor', $4::bigint, 'totalMinor', $5::bigint, 'configVersion', $6::integer), $7)",
-        [input.driverId, input.rideId, persisted.baseMinor, persisted.vatMinor, persisted.totalMinor, persisted.configVersion, input.now],
-      );
+      if (createdEntries) {
+        await client.query(
+          "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1, 'wallet.driver_service_fee_posted', 'ride', $2, jsonb_build_object('baseMinor', $3::bigint, 'vatMinor', $4::bigint, 'totalMinor', $5::bigint, 'configVersion', $6::integer), $7)",
+          [input.driverId, input.rideId, persisted.baseMinor, persisted.vatMinor, persisted.totalMinor, persisted.configVersion, input.now],
+        );
+      }
     }
 
     return persisted;
