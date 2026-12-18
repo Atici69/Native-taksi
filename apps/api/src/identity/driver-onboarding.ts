@@ -102,7 +102,7 @@ export class PostgresDriverOnboardingRepository {
     cardNumber: string,
     now: Date,
   ): Promise<void> {
-    const normalized = cardNumber.trim().toUpperCase().replace(/\\s+/g, "");
+    const normalized = cardNumber.trim().toUpperCase().replace(/\s+/g, "");
     if (!authenticatedDriverId.trim() || !/^[A-Z0-9-]{4,40}$/.test(normalized) ||
       !Number.isFinite(now.getTime())) {
       throw new TypeError("Driver card number is invalid.");
