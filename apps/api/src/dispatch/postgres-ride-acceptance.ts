@@ -111,10 +111,11 @@ export class PostgresRideDispatchRepository {
         driver_user_id: string | null;
         vehicle_id: string | null;
         accepted_at: Date | null;
+        dispatch_expires_at: Date | null;
         status: string;
       }>(
-        "SELECT passenger_user_id::text, driver_user_id::text, vehicle_id::text, accepted_at, status::text FROM rides WHERE id = $1 AND (dispatch_expires_at IS NULL OR dispatch_expires_at > $2) FOR UPDATE",
-        [input.rideId, input.now],
+        "SELECT passenger_user_id::text, driver_user_id::text, vehicle_id::text, accepted_at, dispatch_expires_at, status::text FROM rides WHERE id = $1 FOR UPDATE",
+        [input.rideId],
       );
       const rideRow = ride.rows[0];
       if (!rideRow) throw new Error("Ride is no longer available for acceptance.");
@@ -144,7 +145,8 @@ export class PostgresRideDispatchRepository {
           replayed: true,
         };
       }
-      if (rideRow.status !== "requested") {
+      if (rideRow.status !== "requested" ||
+        (rideRow.dispatch_expires_at !== null && rideRow.dispatch_expires_at.getTime() <= input.now.getTime())) {
         throw new Error("Ride is no longer available for acceptance.");
       }
       if (rideRow.passenger_user_id === input.authenticatedDriverId) {
