@@ -18,6 +18,7 @@ function makePool(options: {
   rideStatus?: string;
   update?: boolean;
   offer?: boolean;
+  expired?: boolean;
 } = {}) {
   const calls: Array<{ sql: string; params: unknown[] | undefined }> = [];
   const client = {
@@ -43,7 +44,7 @@ function makePool(options: {
       if (sql.includes("FROM rides WHERE driver_user_id")) {
         return { rows: options.activeRide ? [{}] : [], rowCount: options.activeRide ? 1 : 0 };
       }
-      if (sql.includes("FROM rides WHERE id = $1 AND (dispatch_expires_at")) {
+      if (sql.includes("FROM rides WHERE id = $1 FOR UPDATE")) {
         if (options.rideStatus === "missing") return { rows: [], rowCount: 0 };
         const replay = options.event === true;
         return {
@@ -52,6 +53,9 @@ function makePool(options: {
             driver_user_id: replay ? "driver-1" : null,
             vehicle_id: replay ? "vehicle-1" : null,
             accepted_at: replay ? command.now : null,
+            dispatch_expires_at: options.expired
+              ? new Date(command.now.getTime() - 1_000)
+              : new Date(command.now.getTime() + 90_000),
             status: options.rideStatus ?? (replay ? "in_progress" : "requested"),
           }],
           rowCount: 1,
@@ -80,7 +84,7 @@ test("acceptance atomically checks eligibility, positive wallet and records ride
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO ride_events")));
   assert.ok(calls.some((call) => call.sql.includes("driver_user_id = $3 AND ride_id <> $1")));
   assert.ok(calls.some((call) => call.sql === "COMMIT"));
-  const rideLockIndex = calls.findIndex((call) => call.sql.includes("FROM rides WHERE id = $1 AND (dispatch_expires_at"));
+  const rideLockIndex = calls.findIndex((call) => call.sql.includes("FROM rides WHERE id = $1 FOR UPDATE"));
   const presenceLockIndex = calls.findIndex((call) => call.sql.includes("FROM driver_presence dp"));
   const offerLockIndex = calls.findIndex((call) => call.sql.includes("FROM ride_dispatch_offers WHERE ride_id"));
   assert.ok(rideLockIndex >= 0 && rideLockIndex < presenceLockIndex);
@@ -105,12 +109,14 @@ test("driver with an active ride cannot accept another", async () => {
 });
 
 test("unavailable or expired ride cannot be accepted", async () => {
-  const { pool } = makePool({ rideStatus: "cancelled" });
-  await assert.rejects(new PostgresRideDispatchRepository(pool).acceptRide(command), /no longer available/);
+  const cancelled = makePool({ rideStatus: "cancelled" });
+  await assert.rejects(new PostgresRideDispatchRepository(cancelled.pool).acceptRide(command), /no longer available/);
+  const expired = makePool({ expired: true });
+  await assert.rejects(new PostgresRideDispatchRepository(expired.pool).acceptRide(command), /no longer available/);
 });
 
-test("same acceptance idempotency key replays without another write", async () => {
-  const { pool, calls } = makePool({ event: true });
+test("same acceptance idempotency key replays after the dispatch window without another write", async () => {
+  const { pool, calls } = makePool({ event: true, expired: true });
   const result = await new PostgresRideDispatchRepository(pool).acceptRide(command);
   assert.equal(result.replayed, true);
   assert.equal(result.status, "in_progress");
