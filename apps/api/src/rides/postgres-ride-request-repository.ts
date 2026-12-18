@@ -108,7 +108,7 @@ export class PostgresRideRequestRepository {
         requested_at: Date;
         dispatch_expires_at: Date;
       }>(
-        "INSERT INTO rides (passenger_user_id, status, pickup_location, destination_location, requested_at, dispatch_expires_at, request_idempotency_key, passenger_service_fee_enabled_snapshot, passenger_service_fee_config_version, passenger_service_fee_base_minor, passenger_service_fee_vat_minor, passenger_service_fee_total_minor, passenger_service_fee_currency) VALUES ($1, 'requested', ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, CASE WHEN $4::boolean THEN ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography ELSE NULL END, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id::text, requested_at, dispatch_expires_at",
+        "INSERT INTO rides (passenger_user_id, status, pickup_location, destination_location, requested_at, dispatch_expires_at, request_idempotency_key, passenger_service_fee_enabled_snapshot, passenger_service_fee_config_version, passenger_service_fee_vat_rate_bps_snapshot, passenger_service_fee_base_minor, passenger_service_fee_vat_minor, passenger_service_fee_total_minor, passenger_service_fee_currency) VALUES ($1, 'requested', ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, CASE WHEN $4::boolean THEN ST_SetSRID(ST_MakePoint($5, $6), 4326)::geography ELSE NULL END, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id::text, requested_at, dispatch_expires_at",
         [
           input.authenticatedPassengerId,
           input.pickup.longitude,
@@ -121,6 +121,7 @@ export class PostgresRideRequestRepository {
           input.idempotencyKey,
           feeSnapshot.enabled,
           feeSnapshot.configVersion,
+          feeSnapshot.vatRateBps,
           feeSnapshot.baseMinor,
           feeSnapshot.vatMinor,
           feeSnapshot.totalMinor,
