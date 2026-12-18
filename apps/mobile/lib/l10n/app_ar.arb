@@ -108,5 +108,6 @@
   "walletTopUp": "شحن المحفظة",
   "walletPayment": "دفعة من المحفظة",
   "walletMovement": "حركة المحفظة",
-  "walletLoadFailed": "تعذر تحميل معلومات محفظة TAG."
+  "walletLoadFailed": "تعذر تحميل معلومات محفظة TAG.",
+  "accountRoleUnavailable": "لا يوجد لهذا الحساب دور راكب أو سائق نشط. يرجى التواصل مع الدعم."
 }
