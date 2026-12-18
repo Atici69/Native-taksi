@@ -246,8 +246,11 @@ export class PostgresDriverServiceFeeRepository {
         driver_debit_count: string;
         revenue_credit_count: string;
         vat_credit_count: string;
+        driver_debit_amount: string;
+        revenue_credit_amount: string;
+        vat_credit_amount: string;
       }>(
-        "SELECT count(*)::text AS entry_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit'), 0)::text AS debit_total, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit'), 0)::text AS credit_total, count(*) FILTER (WHERE direction = 'debit' AND account_id = $2)::text AS driver_debit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $3)::text AS revenue_credit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $4)::text AS vat_credit_count FROM wallet_entries WHERE journal_id = $1",
+        "SELECT count(*)::text AS entry_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit'), 0)::text AS debit_total, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit'), 0)::text AS credit_total, count(*) FILTER (WHERE direction = 'debit' AND account_id = $2)::text AS driver_debit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $3)::text AS revenue_credit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $4)::text AS vat_credit_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit' AND account_id = $2), 0)::text AS driver_debit_amount, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit' AND account_id = $3), 0)::text AS revenue_credit_amount, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit' AND account_id = $4), 0)::text AS vat_credit_amount FROM wallet_entries WHERE journal_id = $1",
         [journalId, driverAccountId, revenueAccountId, vatAccountId],
       );
       if (Number(entryCount.rows[0]?.entry_count ?? "0") === 0) {
@@ -269,7 +272,10 @@ export class PostgresDriverServiceFeeRepository {
           Number(entryCount.rows[0].credit_total) !== persisted.totalMinor ||
           Number(entryCount.rows[0].driver_debit_count) !== 1 ||
           Number(entryCount.rows[0].revenue_credit_count) !== 1 ||
-          Number(entryCount.rows[0].vat_credit_count) !== (persisted.vatMinor > 0 ? 1 : 0)) {
+          Number(entryCount.rows[0].vat_credit_count) !== (persisted.vatMinor > 0 ? 1 : 0) ||
+          Number(entryCount.rows[0].driver_debit_amount) !== persisted.totalMinor ||
+          Number(entryCount.rows[0].revenue_credit_amount) !== persisted.baseMinor ||
+          Number(entryCount.rows[0].vat_credit_amount) !== persisted.vatMinor) {
           throw new Error("Existing driver service fee journal is not balanced with its immutable snapshot.");
         }
       }
