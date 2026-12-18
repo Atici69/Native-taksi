@@ -9,6 +9,7 @@ import { PostgresDriverReviewRepository } from "./admin/postgres-driver-review-r
 import { PostgresWalletTopUpRepository } from "./wallet/postgres-top-up-repository.js";
 import { PostgresWalletAccountProvisioningRepository } from "./wallet/postgres-account-provisioning.js";
 import { PostgresNotificationRepository } from "./notifications/postgres-notification-repository.js";
+import { PostgresPassengerWalletRepository } from "./wallet/postgres-passenger-wallet-repository.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
@@ -26,6 +27,7 @@ const protectedRoutes = pool && authRepository
       walletTopUps: new PostgresWalletTopUpRepository(pool),
       walletProvisioning: new PostgresWalletAccountProvisioningRepository(pool),
       notifications: new PostgresNotificationRepository(pool),
+      passengerWallet: new PostgresPassengerWalletRepository(pool),
     }
   : undefined;
 
