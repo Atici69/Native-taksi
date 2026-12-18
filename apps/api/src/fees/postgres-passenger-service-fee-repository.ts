@@ -146,23 +146,40 @@ export class PostgresPassengerServiceFeeRepository {
       throw new TypeError("Passenger service fee snapshot command is invalid.");
     }
 
-    const ride = await client.query<{ status: string }>(
-      "SELECT status::text FROM rides WHERE id = $1",
+    // The quote was captured when the passenger requested the ride. Never
+    // read the mutable global settings at completion time.
+    const rideResult = await client.query<{
+      status: string;
+      requested_at: Date;
+      enabled: boolean;
+      config_version: number;
+      base_minor: string;
+      vat_rate_bps: number;
+      vat_minor: string;
+      total_minor: string;
+      currency: "TRY";
+    }>(
+      "SELECT status::text, requested_at, passenger_service_fee_enabled_snapshot AS enabled, passenger_service_fee_config_version AS config_version, passenger_service_fee_base_minor::text AS base_minor, passenger_service_fee_vat_rate_bps_snapshot AS vat_rate_bps, passenger_service_fee_vat_minor::text AS vat_minor, passenger_service_fee_total_minor::text AS total_minor, passenger_service_fee_currency AS currency FROM rides WHERE id = $1 FOR SHARE",
       [rideId],
     );
-    if (ride.rows[0]?.status !== "completed") {
+    const ride = rideResult.rows[0];
+    if (!ride || ride.status !== "completed") {
       throw new Error("Passenger service fee snapshot requires a completed ride.");
     }
 
-    const settingsResult = await client.query<PassengerServiceFeeSettingsRow>(
-      "SELECT enabled, amount_minor::text, vat_rate_bps, version, updated_by::text, updated_at, change_reason FROM passenger_service_fee_settings WHERE singleton_id = 1 FOR SHARE",
-    );
-    const settingsRow = settingsResult.rows[0];
-    if (!settingsRow) throw new Error("Passenger service fee settings are not initialized.");
-    const snapshot = calculatePassengerServiceFee(mapSettings(settingsRow));
+    const snapshot = mapSnapshot({
+      enabled: ride.enabled,
+      config_version: ride.config_version,
+      base_minor: ride.base_minor,
+      vat_rate_bps: ride.vat_rate_bps,
+      vat_minor: ride.vat_minor,
+      total_minor: ride.total_minor,
+      currency: ride.currency,
+      snapshot_at: ride.requested_at,
+    });
 
     const inserted = await client.query<PassengerServiceFeeSnapshotRow>(
-      "INSERT INTO ride_passenger_service_fee_snapshots (ride_id, enabled, config_version, base_minor, vat_rate_bps, vat_minor, total_minor, currency, snapshot_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 'TRY', $8) ON CONFLICT (ride_id) DO NOTHING RETURNING enabled, config_version, base_minor::text, vat_rate_bps, vat_minor::text, total_minor::text, currency, snapshot_at",
+      "INSERT INTO ride_passenger_service_fee_snapshots (ride_id, enabled, config_version, base_minor, vat_rate_bps, vat_minor, total_minor, currency, snapshot_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (ride_id) DO NOTHING RETURNING enabled, config_version, base_minor::text, vat_rate_bps, vat_minor::text, total_minor::text, currency, snapshot_at",
       [
         rideId,
         snapshot.enabled,
@@ -171,7 +188,8 @@ export class PostgresPassengerServiceFeeRepository {
         snapshot.vatRateBps,
         snapshot.vatMinor,
         snapshot.totalMinor,
-        now,
+        snapshot.currency,
+        snapshot.snapshotAt,
       ],
     );
     if (inserted.rows[0]) return mapSnapshot(inserted.rows[0]);
