@@ -73,14 +73,18 @@ const vehicleRegistrationSchema = z.object({
 }).strict();
 
 const documentUploadIntentSchema = z.object({
-  documentType: z.enum(["identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization", "other"]),
+  documentType: z.enum(["identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization", "ibb_working_license_qr", "driver_card", "criminal_record", "src_certificate", "psychotechnical_certificate", "other"]),
   contentType: z.enum(["application/pdf", "image/jpeg", "image/png"]),
   sizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
 }).strict();
 
 const documentFinalizeSchema = z.object({
-  documentType: z.enum(["identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization", "other"]),
+  documentType: z.enum(["identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization", "ibb_working_license_qr", "driver_card", "criminal_record", "src_certificate", "psychotechnical_certificate", "other"]),
   objectKey: z.string().trim().min(1).max(500),
+}).strict();
+
+const driverCardNumberSchema = z.object({
+  cardNumber: z.string().trim().min(4).max(40).regex(/^[A-Za-z0-9 -]+$/),
 }).strict();
 
 const messageSchema = z.object({ body: z.string().trim().min(1).max(2000) }).strict();
@@ -195,6 +199,20 @@ export async function registerProtectedRoutes(
       return reply.code(200).send(result);
     } catch {
       return reply.code(409).send({ error: "driver_application_rejected" });
+    }
+  });
+
+  app.put("/v1/driver/applications/driver-card-number", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "driver")) return reply.code(403).send({ error: "forbidden" });
+    const parsed = driverCardNumberSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.driverOnboarding.setDriverCardNumber(user.userId, parsed.data.cardNumber, new Date());
+      return reply.code(204).send();
+    } catch {
+      return reply.code(409).send({ error: "driver_card_number_rejected" });
     }
   });
 
