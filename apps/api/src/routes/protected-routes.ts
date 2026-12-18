@@ -21,6 +21,7 @@ import { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet
 import { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
 import { PostgresPassengerServiceFeeRepository } from "../fees/postgres-passenger-service-fee-repository.js";
 import { calculatePassengerServiceFee } from "../fees/passenger-service-fee.js";
+import { PostgresDriverServiceFeeRepository } from "../fees/postgres-driver-service-fee-repository.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -39,6 +40,7 @@ export interface ProtectedRouteDependencies {
   dealerWallet: PostgresDealerWalletRepository;
   rideLifecycle: PostgresRideLifecycleRepository;
   passengerServiceFee?: PostgresPassengerServiceFeeRepository;
+  driverServiceFee?: PostgresDriverServiceFeeRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -73,6 +75,13 @@ const topUpSchema = z.object({
 }).strict();
 
 const cancelRideSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+
+const driverServiceFeeSettingsSchema = z.object({
+  enabled: z.boolean(),
+  rateBps: z.number().int().min(0).max(10_000),
+  vatRateBps: z.number().int().min(0).max(10_000),
+  reason: z.string().trim().min(1).max(200),
+}).strict();
 
 const vehicleRegistrationSchema = z.object({
   plateNumber: z.string().trim().min(5).max(16),
@@ -236,6 +245,37 @@ export async function registerProtectedRoutes(
       return reply.code(204).send();
     } catch {
       return reply.code(409).send({ error: "dealer_assignment_revoke_rejected" });
+    }
+  });
+
+  app.get("/v1/admin/driver-service-fee", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "system_admin")) return reply.code(403).send({ error: "forbidden" });
+    if (!dependencies.driverServiceFee) return reply.code(503).send({ error: "driver_service_fee_unavailable" });
+    const settings = await dependencies.driverServiceFee.getSettings();
+    return reply.send(settings);
+  });
+
+  app.patch("/v1/admin/driver-service-fee", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "system_admin")) return reply.code(403).send({ error: "forbidden" });
+    if (!dependencies.driverServiceFee) return reply.code(503).send({ error: "driver_service_fee_unavailable" });
+    const parsed = driverServiceFeeSettingsSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const settings = await dependencies.driverServiceFee.updateSettings({
+        actorUserId: user.userId,
+        enabled: parsed.data.enabled,
+        rateBps: parsed.data.rateBps,
+        vatRateBps: parsed.data.vatRateBps,
+        reason: parsed.data.reason,
+        now: new Date(),
+      });
+      return reply.send(settings);
+    } catch {
+      return reply.code(409).send({ error: "driver_service_fee_settings_rejected" });
     }
   });
 
