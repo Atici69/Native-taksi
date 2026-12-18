@@ -14,6 +14,7 @@ import type { PostgresDriverOnboardingRepository } from "../identity/driver-onbo
 import type { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 import type { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
 import type { PostgresPassengerServiceFeeRepository } from "../fees/postgres-passenger-service-fee-repository.js";
+import type { PostgresDriverServiceFeeRepository } from "../fees/postgres-driver-service-fee-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -83,6 +84,33 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations" 
         };
       },
     } as unknown as PostgresPassengerServiceFeeRepository,
+    driverServiceFee: {
+      getSettings: async () => ({
+        enabled: false,
+        rateBps: 1000,
+        vatRateBps: 0,
+        version: 1,
+        updatedBy: null,
+        updatedAt: new Date(),
+        changeReason: "initial_configuration",
+      }),
+      updateSettings: async (input: {
+        actorUserId: string;
+        enabled: boolean;
+        rateBps: number;
+        vatRateBps: number;
+        reason: string;
+        now: Date;
+      }) => {
+        if (input.enabled && (input.rateBps <= 0 || input.vatRateBps <= 0)) throw new TypeError("Rate and VAT required");
+        return {
+          enabled: input.enabled,
+          rateBps: input.rateBps,
+          vatRateBps: input.vatRateBps,
+          version: 2,
+        };
+      },
+    } as unknown as PostgresDriverServiceFeeRepository,
     rideLifecycle: {
       listRides: async () => [],
       getRide: async () => ({ rideId: "ride-1", status: "accepted" }),
@@ -127,6 +155,45 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations" 
   });
   return { app, calls };
 }
+
+test("system admin can read driver service fee settings", async () => {
+  const { app } = await createApp("system_admin");
+  const response = await app.inject({
+    method: "GET",
+    url: "/v1/admin/driver-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().enabled, false);
+  assert.equal(response.json().rateBps, 1000);
+  await app.close();
+});
+
+test("system admin can enable 10 percent driver service fee after configuring VAT", async () => {
+  const { app } = await createApp("system_admin");
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/v1/admin/driver-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { enabled: true, rateBps: 1000, vatRateBps: 2000, reason: "approved driver fee" },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().enabled, true);
+  assert.equal(response.json().rateBps, 1000);
+  await app.close();
+});
+
+test("passenger cannot change driver service fee settings", async () => {
+  const { app } = await createApp("passenger");
+  const response = await app.inject({
+    method: "PATCH",
+    url: "/v1/admin/driver-service-fee",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { enabled: true, rateBps: 1000, vatRateBps: 2000, reason: "unauthorized" },
+  });
+  assert.equal(response.statusCode, 403);
+  await app.close();
+});
 
 test("system admin can read passenger service fee settings and preview", async () => {
   const { app } = await createApp("system_admin");
