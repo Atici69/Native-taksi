@@ -78,7 +78,7 @@ const cancelRideSchema = z.object({ reason: z.string().trim().min(1).max(500) })
 
 const driverServiceFeeSettingsSchema = z.object({
   enabled: z.boolean(),
-  rateBps: z.number().int().min(0).max(10_000),
+  rateBps: z.literal(1000),
   vatRateBps: z.number().int().min(0).max(10_000),
   reason: z.string().trim().min(1).max(200),
 }).strict();
