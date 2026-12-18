@@ -99,5 +99,14 @@
   "tapMapToChooseDestination": "اضغط على الخريطة لاختيار الوجهة، أو تابع دون تحديد وجهة.",
   "destination": "الوجهة",
   "continueWithoutDestination": "المتابعة دون وجهة",
-  "confirmDestination": "تأكيد الوجهة"
+  "confirmDestination": "تأكيد الوجهة",
+  "passengerWalletSubtitle": "اعرض رصيدك وعمليات الشحن وحركات المحفظة.",
+  "walletBalance": "رصيد محفظة TAG",
+  "walletTopUpUnavailable": "سيظل شحن المحفظة غير متاح حتى ربط مزود الدفع وتسوية العمليات.",
+  "walletMovements": "أحدث حركات المحفظة",
+  "noWalletMovements": "لا توجد حركات في المحفظة بعد.",
+  "walletTopUp": "شحن المحفظة",
+  "walletPayment": "دفعة من المحفظة",
+  "walletMovement": "حركة المحفظة",
+  "walletLoadFailed": "تعذر تحميل معلومات محفظة TAG."
 }
