@@ -282,6 +282,11 @@ void main() {
     await tester.pumpWidget(TagTaksiApp(authGateway: FakeAuthGateway()));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('TAG Cüzdan').first,
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
     final openWallet = find.text('Aç').last;
     await tester.ensureVisible(openWallet);
     await tester.pumpAndSettle();
