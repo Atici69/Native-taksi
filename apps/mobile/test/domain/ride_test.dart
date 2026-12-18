@@ -33,10 +33,7 @@ void main() {
   });
 
   test('ride cannot complete with an unverified meter reading', () {
-    final ride = RideRecord(id: 'ride-3', status: RideStatus.inProgress);
-    // DateTime is a runtime value, so this const-capable constructor cannot
-    // be invoked with const in this test.
-    // ignore: prefer_const_constructors
+    const ride = RideRecord(id: 'ride-3', status: RideStatus.inProgress);
     final invalidFare = MeterFareSnapshot(
       amountMinor: 12500,
       currency: 'TRY',
