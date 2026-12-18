@@ -59,6 +59,17 @@ const app = await buildApp({
   ...(protectedRoutes ? { protectedRoutes } : {}),
 });
 
+let authCleanupRunning = false;
+const authCleanupTimer = authRepository
+  ? setInterval(() => {
+      if (authCleanupRunning) return;
+      authCleanupRunning = true;
+      void authRepository.cleanupExpiredOtpData(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi OTP retention cleanup failed"))
+        .finally(() => { authCleanupRunning = false; });
+    }, 60 * 60 * 1_000)
+  : undefined;
+
 const notificationRepository = protectedRoutes?.notifications;
 let notificationCycleRunning = false;
 const notificationTimer = notificationRepository
@@ -94,6 +105,7 @@ try {
 async function shutdown(signal: string): Promise<void> {
   if (dispatchTimer) clearInterval(dispatchTimer);
   if (notificationTimer) clearInterval(notificationTimer);
+  if (authCleanupTimer) clearInterval(authCleanupTimer);
   app.log.info({ signal }, "Shutting down TAG Taksi API");
   await app.close();
   await pool?.end();
