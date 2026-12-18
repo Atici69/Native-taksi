@@ -6,10 +6,10 @@ import type { PrivateDocumentStorageProvider } from "./private-document-storage.
 
 const now = new Date("2026-12-17T12:00:00.000Z");
 const requiredTypes = [
-  "identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization",
+  "identity", "driving_license", "vehicle_registration", "ibb_working_license_qr",
 ];
 
-function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean; intentStatus?: string; existingHash?: string } = {}) {
+function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean; intentStatus?: string; existingHash?: string; driverCardNumber?: string | null; driverCardDocument?: boolean } = {}) {
   const calls: string[] = [];
   const client = {
     query: async (sql: string) => {
@@ -17,12 +17,13 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
       if (sql.includes("FROM app_users")) return { rows: [{}], rowCount: 1 };
       if (sql.includes("FROM driver_applications WHERE user_id")) {
         return options.existingApplication
-          ? { rows: [{ id: "application-1", status: "draft" }], rowCount: 1 }
+          ? { rows: [{ id: "application-1", status: "draft", driver_card_number: options.driverCardNumber === undefined ? "DC1234" : options.driverCardNumber }], rowCount: 1 }
           : { rows: [], rowCount: 0 };
       }
       if (sql.includes("INSERT INTO driver_applications")) return { rows: [{ id: "application-1", status: "draft" }], rowCount: 1 };
       if (sql.includes("SELECT DISTINCT document_type::text FROM driver_application_documents")) {
-        const types = options.missingDocuments ? requiredTypes.slice(1) : requiredTypes;
+        const types = options.missingDocuments ? requiredTypes.slice(1) : [...requiredTypes];
+        if (options.driverCardDocument) types.push("driver_card");
         return { rows: types.map((document_type) => ({ document_type })), rowCount: types.length };
       }
       if (sql.includes("FROM vehicles WHERE driver_user_id")) return { rows: [{}], rowCount: 1 };
@@ -75,6 +76,13 @@ test("driver can create application and driver role is granted for pending mode"
   const result = await new PostgresDriverOnboardingRepository(pool).createOrGetApplication("driver-1", now);
   assert.deepEqual(result, { applicationId: "application-1", status: "draft" });
   assert.ok(calls.some((sql) => sql.includes("INSERT INTO user_roles")));
+});
+
+test("driver can save a normalized driver card number on a draft application", async () => {
+  const { pool, calls } = fakePool({ existingApplication: true });
+  await new PostgresDriverOnboardingRepository(pool).setDriverCardNumber("driver-1", " ab 1234 ", now);
+  assert.ok(calls.some((sql) => sql.includes("UPDATE driver_applications SET driver_card_number")));
+  assert.ok(calls.some((sql) => sql.includes("driver.card_number_updated")));
 });
 
 test("driver can register vehicle details in an editable application", async () => {
@@ -174,6 +182,25 @@ test("application submission requires every mandatory document and a vehicle", a
   assert.ok(calls.some((sql) => sql.includes("status = 'submitted'")));
   const missing = fakePool({ missingDocuments: true, existingApplication: true });
   await assert.rejects(new PostgresDriverOnboardingRepository(missing.pool).submitApplication("driver-1", now), /Required documents are missing/);
+});
+
+test("application can use either a driver card upload or a card number", async () => {
+  const uploaded = fakePool({
+    existingApplication: true,
+    driverCardNumber: null,
+    driverCardDocument: true,
+  });
+  await new PostgresDriverOnboardingRepository(uploaded.pool).submitApplication("driver-1", now);
+
+  const missing = fakePool({
+    existingApplication: true,
+    driverCardNumber: null,
+    driverCardDocument: false,
+  });
+  await assert.rejects(
+    new PostgresDriverOnboardingRepository(missing.pool).submitApplication("driver-1", now),
+    /driver card upload or driver card number is required/,
+  );
 });
 
 test("only the driver's own approved vehicle can be activated", async () => {
