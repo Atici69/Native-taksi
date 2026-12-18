@@ -82,14 +82,15 @@ test("passenger ride request persists pickup, destination, expiry and audit even
 test("disabled passenger fee snapshots zero amounts on new ride", async () => {
   const { pool, values } = fakePool({ feeEnabled: false });
   await new PostgresRideRequestRepository(pool).createRideRequest(input);
-  const insertValues = values.find((entry, index) => index >= 0 && entry.length === 15);
+  const insertValues = values.find((entry, index) => index >= 0 && entry.length === 16);
   assert.ok(insertValues);
   assert.equal(insertValues[9], false);
   assert.equal(insertValues[10], 1);
   assert.equal(insertValues[11], 0);
   assert.equal(insertValues[12], 0);
   assert.equal(insertValues[13], 0);
-  assert.equal(insertValues[14], "TRY");
+  assert.equal(insertValues[14], 0);
+  assert.equal(insertValues[15], "TRY");
 });
 
 test("enabled passenger fee snapshots base, VAT and total amounts on new ride", async () => {
@@ -100,13 +101,15 @@ test("enabled passenger fee snapshots base, VAT and total amounts on new ride", 
     feeVersion: 4,
   });
   await new PostgresRideRequestRepository(pool).createRideRequest(input);
-  const insertValues = values.find((entry) => entry.length === 15);
+  const insertValues = values.find((entry) => entry.length === 16);
   assert.ok(insertValues);
   assert.equal(insertValues[9], true);
   assert.equal(insertValues[10], 4);
   assert.equal(insertValues[11], 2000);
-  assert.equal(insertValues[12], 400);
-  assert.equal(insertValues[13], 2400);
+  assert.equal(insertValues[12], 2000);
+  assert.equal(insertValues[13], 400);
+  assert.equal(insertValues[14], 2400);
+  assert.equal(insertValues[15], "TRY");
 });
 
 test("same idempotency key and same payload returns existing request", async () => {
