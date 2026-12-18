@@ -108,5 +108,6 @@
   "walletTopUp": "Cüzdan yükleme",
   "walletPayment": "Cüzdan ödemesi",
   "walletMovement": "Cüzdan hareketi",
-  "walletLoadFailed": "TAG Cüzdan bilgileri alınamadı."
+  "walletLoadFailed": "TAG Cüzdan bilgileri alınamadı.",
+  "accountRoleUnavailable": "Bu hesap için etkin yolcu veya sürücü rolü bulunamadı. Destek ekibiyle iletişime geç."
 }
