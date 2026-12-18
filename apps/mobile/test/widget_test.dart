@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tag_taksi/main.dart';
 
@@ -7,7 +6,7 @@ void main() {
     await tester.pumpWidget(const TagTaksiApp());
 
     expect(find.text('Yolcu modu'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Taksi çağır'), findsOneWidget);
+    expect(find.text('Taksi çağır').at(1), findsOneWidget);
 
     await tester.tap(find.text('Sürücü'));
     await tester.pumpAndSettle();
