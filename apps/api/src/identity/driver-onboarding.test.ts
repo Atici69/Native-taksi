@@ -9,7 +9,7 @@ const requiredTypes = [
   "identity", "driving_license", "vehicle_registration", "commercial_taxi_authorization",
 ];
 
-function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean; intentStatus?: string } = {}) {
+function fakePool(options: { existingApplication?: boolean; missingDocuments?: boolean; intentStatus?: string; existingHash?: string } = {}) {
   const calls: string[] = [];
   const client = {
     query: async (sql: string) => {
@@ -30,7 +30,9 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
       if (sql.includes("FROM driver_document_upload_intents")) return { rows: [{ id: "intent-1", application_id: "application-1", document_type: "identity", expected_content_type: "application/pdf", maximum_size_bytes: 2048, expires_at: new Date(now.getTime() + 300_000), status: options.intentStatus ?? "issued" }], rowCount: 1 };
       if (sql.includes("SELECT 1 FROM driver_applications WHERE id = $1")) return { rows: [{}], rowCount: 1 };
       if (sql.includes("INSERT INTO driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
-      if (sql.includes("SELECT id::text FROM driver_application_documents")) return { rows: [{ id: "document-1" }], rowCount: 1 };
+      if (sql.includes("SELECT id::text, content_sha256 FROM driver_application_documents")) {
+        return { rows: [{ id: "document-1", content_sha256: options.existingHash ?? "a".repeat(64) }], rowCount: 1 };
+      }
       return { rows: [], rowCount: 1 };
     },
     release: () => undefined,
@@ -39,6 +41,13 @@ function fakePool(options: { existingApplication?: boolean; missingDocuments?: b
     connect: async () => client,
     query: async (sql: string) => {
       calls.push(sql);
+      if (sql.includes("SELECT document_type, status::text, expires_at FROM driver_document_upload_intents")) {
+        return { rows: [{
+          document_type: "identity",
+          status: options.intentStatus ?? "issued",
+          expires_at: new Date(now.getTime() + 300_000),
+        }], rowCount: 1 };
+      }
       if (sql.includes("SELECT id::text FROM driver_applications")) return { rows: [{ id: "application-1" }], rowCount: 1 };
       if (sql.includes("INSERT INTO driver_document_upload_intents")) return { rows: [], rowCount: 1 };
       return { rows: [{}], rowCount: 1 };
@@ -102,6 +111,26 @@ test("private upload intent enforces file type size and owner scoped object key"
   }), /upload request is invalid/);
 });
 
+test("private upload intent rejects path traversal object keys", async () => {
+  const { pool } = fakePool({ existingApplication: true });
+  const unsafeStorage: PrivateDocumentStorageProvider = {
+    ...storage,
+    createUploadIntent: async () => ({
+      objectKey: "drivers/driver-1/../another-driver/file-01",
+      uploadUrl: "https://private-storage.example/upload/signed",
+      expiresAt: new Date(now.getTime() + 300_000),
+    }),
+  };
+  await assert.rejects(new PostgresDriverOnboardingRepository(pool).createDocumentUploadIntent({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    contentType: "application/pdf",
+    sizeBytes: 1024,
+    now,
+    storage: unsafeStorage,
+  }), /invalid upload intent/);
+});
+
 test("finalize upload stores only verified private object metadata and hash", async () => {
   const { pool, calls } = fakePool({ existingApplication: true });
   const id = await new PostgresDriverOnboardingRepository(pool).finalizeDocumentUpload({
@@ -113,6 +142,30 @@ test("finalize upload stores only verified private object metadata and hash", as
   });
   assert.equal(id, "document-1");
   assert.ok(calls.some((sql) => sql.includes("INSERT INTO driver_application_documents")));
+});
+
+test("repeated finalization rejects a changed object hash", async () => {
+  const { pool } = fakePool({
+    existingApplication: true,
+    intentStatus: "finalized",
+    existingHash: "a".repeat(64),
+  });
+  const changedStorage: PrivateDocumentStorageProvider = {
+    ...storage,
+    verifyUploadedObject: async ({ objectKey }) => ({
+      objectKey,
+      sha256: "b".repeat(64),
+      contentType: "application/pdf",
+      sizeBytes: 1024,
+    }),
+  };
+  await assert.rejects(new PostgresDriverOnboardingRepository(pool).finalizeDocumentUpload({
+    authenticatedDriverId: "driver-1",
+    documentType: "identity",
+    objectKey: "drivers/driver-1/identity/file-01",
+    now,
+    storage: changedStorage,
+  }), /does not match its verified content hash/);
 });
 
 test("application submission requires every mandatory document and a vehicle", async () => {
