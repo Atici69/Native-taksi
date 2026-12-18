@@ -1119,7 +1119,7 @@ class _PassengerRideStatusCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text('${l10n.meterFare}: ${formatTryMinor(meterFareMinor!)}'),
             ],
-            if (status == 'completed' && serviceFee != null) ...[
+            if (serviceFee != null) ...[
               const SizedBox(height: 8),
               Text('${l10n.passengerServiceFee}: ${formatTryMinor(serviceFee!.baseMinor)}'),
               Text('${l10n.serviceFeeVat}: ${formatTryMinor(serviceFee!.vatMinor)}'),
