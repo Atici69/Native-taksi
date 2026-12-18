@@ -174,6 +174,53 @@ void main() {
     client.close();
   });
 
+  test('passenger wallet balance and ledger use authenticated passenger endpoints', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/v1/passenger/wallet') {
+          return http.Response(jsonEncode({'balanceMinor': 12345, 'currency': 'TRY'}), 200);
+        }
+        return http.Response(jsonEncode({
+          'entries': [{
+            'entryId': 'entry-1',
+            'journalId': 'journal-1',
+            'eventType': 'wallet.top_up',
+            'externalReference': 'PAYMENT-1',
+            'direction': 'credit',
+            'amountMinor': 5000,
+            'currency': 'TRY',
+            'createdAt': '2026-12-18T10:00:00.000Z',
+          }],
+        }), 200);
+      }),
+    );
+
+    final wallet = await client.passengerWallet();
+    final ledger = await client.passengerWalletLedger(limit: 5);
+
+    expect(wallet['balanceMinor'], 12345);
+    expect(ledger['entries'], isA<List<dynamic>>());
+    expect(requests[0].url.path, '/v1/passenger/wallet');
+    expect(requests[1].url.path, '/v1/passenger/wallet/ledger');
+    expect(requests[1].url.queryParameters['limit'], '5');
+    expect(requests.every((request) => request.headers['authorization'] == 'Bearer access-token'), isTrue);
+    client.close();
+  });
+
+  test('passenger wallet ledger rejects invalid limits before network access', () {
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async => http.Response('{}', 200)),
+    );
+    expect(() => client.passengerWalletLedger(limit: 0), throwsArgumentError);
+    client.close();
+  });
+
   test('driver presence uses the backend status enum contract', () async {
     http.Request? captured;
     final client = TagApiClient(
