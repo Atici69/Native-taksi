@@ -11,6 +11,7 @@ function fakePool(options: {
   meterDevice?: boolean;
   participant?: boolean;
   feeEnabled?: boolean;
+  rideStatus?: string;
 } = {}) {
   const calls: string[] = [];
   const client = {
@@ -48,7 +49,7 @@ function fakePool(options: {
       calls.push(sql);
       if (sql.includes("SELECT id::text FROM rides WHERE passenger_user_id")) return { rows: [{ id: "ride-1" }], rowCount: 1 };
       if (sql.includes("WHERE r.id = $1 AND (r.passenger_user_id")) return { rows: [{
-        id: "ride-1", status: "completed", passenger_user_id: "passenger-1",
+        id: "ride-1", status: options.rideStatus ?? "completed", passenger_user_id: "passenger-1",
         driver_user_id: "driver-1", vehicle_id: "vehicle-1",
         pickup_latitude: "41.0", pickup_longitude: "29.0",
         destination_latitude: null, destination_longitude: null,
@@ -128,6 +129,19 @@ test("ride detail exposes passenger service fee separately from meter fare", asy
   const { pool } = fakePool({ feeEnabled: true });
   const ride = await new PostgresRideLifecycleRepository(pool).getRide("ride-1", "passenger-1");
   assert.equal(ride?.meterFareMinor, 18450);
+  assert.deepEqual(ride?.passengerServiceFee, {
+    baseMinor: 2000,
+    vatRateBps: 2000,
+    vatMinor: 400,
+    totalMinor: 2400,
+    currency: "TRY",
+  });
+});
+
+test("ride detail exposes the request-time passenger service fee before completion", async () => {
+  const { pool } = fakePool({ feeEnabled: true, rideStatus: "requested" });
+  const ride = await new PostgresRideLifecycleRepository(pool).getRide("ride-1", "passenger-1");
+  assert.equal(ride?.status, "requested");
   assert.deepEqual(ride?.passengerServiceFee, {
     baseMinor: 2000,
     vatRateBps: 2000,
