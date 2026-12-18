@@ -173,7 +173,7 @@ test("repeated finalization rejects a changed object hash", async () => {
     objectKey: "drivers/driver-1/identity/file-01",
     now,
     storage: changedStorage,
-  }), /does not match its verified content hash/);
+  }), /no longer matches its verified content hash/);
 });
 
 test("application submission requires every mandatory document and a vehicle", async () => {
