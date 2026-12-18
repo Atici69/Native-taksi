@@ -3,7 +3,7 @@ import type { PlatformRole } from "../access/authorization.js";
 
 export interface ProvisionedWalletAccount {
   accountId: string;
-  accountKind: "driver_available" | "dealer_clearing";
+  accountKind: "passenger_available" | "driver_available" | "dealer_clearing";
   currency: "TRY";
 }
 
@@ -16,27 +16,28 @@ export class PostgresWalletAccountProvisioningRepository {
     try {
       await client.query("BEGIN");
       const roleResult = await client.query<{ role: PlatformRole }>(
-        "SELECT ur.role::text AS role FROM user_roles ur WHERE ur.user_id = $1 AND (ur.role = 'dealer' OR (ur.role = 'driver' AND EXISTS (SELECT 1 FROM driver_applications da WHERE da.user_id = ur.user_id AND da.status = 'approved'))) ORDER BY ur.role",
+        "SELECT ur.role::text AS role FROM user_roles ur WHERE ur.user_id = $1 AND (ur.role = 'passenger' OR ur.role = 'dealer' OR (ur.role = 'driver' AND EXISTS (SELECT 1 FROM driver_applications da WHERE da.user_id = ur.user_id AND da.status = 'approved'))) ORDER BY ur.role",
         [authenticatedUserId],
       );
       const roles = new Set(roleResult.rows.map((row) => row.role));
-      const accountKinds: Array<"driver_available" | "dealer_clearing"> = [];
+      const accountKinds: Array<"passenger_available" | "driver_available" | "dealer_clearing"> = [];
+      if (roles.has("passenger")) accountKinds.push("passenger_available");
       if (roles.has("driver")) accountKinds.push("driver_available");
       if (roles.has("dealer")) accountKinds.push("dealer_clearing");
       if (accountKinds.length === 0) {
-        throw new Error("Only an approved driver or dealer account can have an operational wallet.");
+        throw new Error("Only a passenger, approved driver or dealer account can have an operational wallet.");
       }
 
       const accounts: ProvisionedWalletAccount[] = [];
       for (const kind of accountKinds) {
-        const prefix = kind === "driver_available" ? "driver" : "dealer";
-        const result = await client.query<{ id: string; account_kind: "driver_available" | "dealer_clearing" }>(
+        const prefix = kind === "passenger_available" ? "passenger" : kind === "driver_available" ? "driver" : "dealer";
+        const result = await client.query<{ id: string; account_kind: "passenger_available" | "driver_available" | "dealer_clearing" }>(
           "INSERT INTO wallet_accounts (owner_user_id, account_kind, account_code, currency, is_active) VALUES ($1, $2, $3, 'TRY', true) ON CONFLICT DO NOTHING RETURNING id::text, account_kind::text",
           [authenticatedUserId, kind, `${prefix}:${authenticatedUserId}`],
         );
         let row = result.rows[0];
         if (!row) {
-          const existing = await client.query<{ id: string; account_kind: "driver_available" | "dealer_clearing"; is_active: boolean }>(
+          const existing = await client.query<{ id: string; account_kind: "passenger_available" | "driver_available" | "dealer_clearing"; is_active: boolean }>(
             "SELECT id::text, account_kind::text, is_active FROM wallet_accounts WHERE owner_user_id = $1 AND account_kind = $2",
             [authenticatedUserId, kind],
           );
