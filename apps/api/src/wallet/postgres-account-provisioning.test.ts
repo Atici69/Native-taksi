@@ -52,7 +52,7 @@ test("a user with both roles receives both accounts idempotently", async () => {
 });
 
 test("users without an approved driver or dealer role cannot provision wallets", async () => {
-  const { pool } = fakePool(["passenger"]);
+  const { pool } = fakePool([]);
   await assert.rejects(
     new PostgresWalletAccountProvisioningRepository(pool).ensureOwnWalletAccounts("passenger-1"),
     /Only a passenger, approved driver or dealer/,
