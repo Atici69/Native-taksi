@@ -79,6 +79,70 @@ function fakeClient(options: { enabled?: boolean; fareMinor?: string; driverId?:
   return { client: client as unknown as PoolClient, calls };
 }
 
+test("admin setting update is versioned and audited under a row lock", async () => {
+  const calls: string[] = [];
+  const client = {
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes("SELECT enabled, rate_bps")) {
+        return {
+          rows: [{
+            enabled: false,
+            rate_bps: 1000,
+            vat_rate_bps: 0,
+            version: 1,
+            updated_by: null,
+            updated_at: now,
+            change_reason: "initial",
+          }],
+          rowCount: 1,
+        };
+      }
+      if (sql.startsWith("UPDATE driver_service_fee_settings")) {
+        return {
+          rows: [{
+            enabled: true,
+            rate_bps: 1000,
+            vat_rate_bps: 2000,
+            version: 2,
+            updated_by: "admin-1",
+            updated_at: now,
+            change_reason: "approved",
+          }],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => undefined,
+  };
+  const pool = { connect: async () => client } as unknown as Pool;
+  const settings = await new PostgresDriverServiceFeeRepository(pool).updateSettings({
+    actorUserId: "admin-1",
+    enabled: true,
+    rateBps: 1000,
+    vatRateBps: 2000,
+    reason: "approved",
+    now,
+  });
+  assert.equal(settings.version, 2);
+  assert.ok(calls.some((sql) => sql.includes("FOR UPDATE")));
+  assert.ok(calls.some((sql) => sql.includes("driver_service_fee.settings_updated")));
+  assert.ok(calls.includes("COMMIT"));
+});
+
+test("admin cannot enable driver service fee without VAT", async () => {
+  const repository = new PostgresDriverServiceFeeRepository({} as Pool);
+  await assert.rejects(repository.updateSettings({
+    actorUserId: "admin-1",
+    enabled: true,
+    rateBps: 1000,
+    vatRateBps: 0,
+    reason: "missing VAT",
+    now,
+  }), /VAT must be configured/);
+});
+
 test("locks driver service fee settings at ride start", async () => {
   let query = "";
   const client = {
