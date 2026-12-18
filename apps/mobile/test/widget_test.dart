@@ -133,6 +133,24 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<Map<String, dynamic>> passengerWallet() async => {
+    'balanceMinor': 12345,
+    'currency': 'TRY',
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> passengerWalletLedger({int limit = 20}) async => [{
+    'entryId': 'entry-1',
+    'journalId': 'journal-1',
+    'eventType': 'wallet.top_up',
+    'externalReference': 'PAYMENT-1',
+    'direction': 'credit',
+    'amountMinor': 5000,
+    'currency': 'TRY',
+    'createdAt': '2026-12-18T10:00:00.000Z',
+  }].take(limit).toList();
+
+  @override
   Future<void> clearSession() async {}
 }
 
@@ -258,6 +276,24 @@ void main() {
     expect(gateway.cancelledRideId, 'test-ride');
     expect(gateway.cancellationReason, 'passenger_cancelled');
     expect(find.text('Yolculuk iptal edildi.'), findsOneWidget);
+  });
+
+  testWidgets('passenger TAG Wallet shows server balance and recent activity', (tester) async {
+    await tester.pumpWidget(TagTaksiApp(authGateway: FakeAuthGateway()));
+    await tester.pumpAndSettle();
+
+    final openWallet = find.text('Aç').last;
+    await tester.ensureVisible(openWallet);
+    await tester.pumpAndSettle();
+    await tester.tap(openWallet);
+    await tester.pumpAndSettle();
+
+    expect(find.text('TAG Cüzdan'), findsOneWidget);
+    expect(find.text('TAG Cüzdan bakiyesi: 123,45 ₺'), findsOneWidget);
+    expect(find.textContaining('ödeme sağlayıcısı'), findsOneWidget);
+    expect(find.text('Cüzdan yükleme · +50,00 ₺'), findsOneWidget);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {
