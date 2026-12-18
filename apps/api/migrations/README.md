@@ -4,6 +4,6 @@ PostgreSQL 16+ with PostGIS is required. Run migrations against a dedicated TAG 
 
 The first migration establishes accounts, role grants, driver applications, vehicles, rides, geospatial pickup indexing, and audit events. Passwords are represented only by a password-hash field; the authentication service must use a modern password-hashing algorithm and never store plaintext credentials.
 
-A ride cannot be marked completed unless the database row contains a positive TRY meter amount, a device ID, a transaction reference, a capture timestamp, and a verified device signature. This is a consistency guard, not a substitute for server-side verification against an authorized taximeter/taxi financial device provider.
+A ride cannot be marked completed unless the database row contains a positive TRY meter amount, a device ID, a transaction reference, a capture timestamp, and a verified device signature. Passenger service fee snapshots are append-only at the database level: UPDATE, DELETE, and TRUNCATE are rejected; any correction must be represented by a separate compensating record. This is a consistency guard, not a substitute for server-side verification against an authorized taximeter/taxi financial device provider.
 
 The schema is a foundation, not a complete production data model. Before production, add transactional state-transition services, strict row-level authorization, retention policies, encryption/key management for sensitive documents, and reviewed backup/restore procedures.
