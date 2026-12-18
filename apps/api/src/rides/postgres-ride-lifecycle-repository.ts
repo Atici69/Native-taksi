@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { PostgresDriverServiceFeeRepository } from "../fees/postgres-driver-service-fee-repository.js";
 
 export interface RideSummary {
   rideId: string;
@@ -25,7 +26,10 @@ export interface RideSummary {
 }
 
 export class PostgresRideLifecycleRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly driverServiceFee?: PostgresDriverServiceFeeRepository,
+  ) {}
 
   async markDriverArrived(input: {
     rideId: string;
@@ -100,10 +104,14 @@ export class PostgresRideLifecycleRepository {
       if (meterDevice.rowCount !== 1) {
         throw new Error("An approved active taximeter/Taxi Financial Device is required to start the ride.");
       }
-      await client.query(
-        "UPDATE rides SET status = 'in_progress', started_at = $2, version = version + 1 WHERE id = $1 AND status = 'driver_arrived'",
-        [input.rideId, input.now],
+      const feeSettings = this.driverServiceFee
+        ? await this.driverServiceFee.getSettingsForRideStart(client)
+        : { enabled: false, version: 1, rateBps: 1000, vatRateBps: 0 };
+      const updated = await client.query(
+        "UPDATE rides SET status = 'in_progress', started_at = $2, version = version + 1, driver_service_fee_enabled_snapshot = $3, driver_service_fee_config_version = $4, driver_service_fee_rate_bps_snapshot = $5, driver_service_fee_vat_rate_bps_snapshot = $6 WHERE id = $1 AND status = 'driver_arrived'",
+        [input.rideId, input.now, feeSettings.enabled, feeSettings.version, feeSettings.rateBps, feeSettings.vatRateBps],
       );
+      if (updated.rowCount !== 1) throw new Error("Ride start lost a concurrent state transition.");
       await this.writeEvent(client, input.rideId, input.authenticatedDriverId, "driver_arrived", "in_progress", input.idempotencyKey, input.now);
       await client.query("COMMIT");
       return { rideId: input.rideId, status: "in_progress", replayed: false };
