@@ -100,6 +100,8 @@ test("unknown challenge cannot create a user session", async () => {
     challengeId: "missing", phoneE164: "+905551112233", code: "123456", hmacSecret: secret, ipAddress: "203.0.113.8", now,
   });
   assert.deepEqual(result, { status: "invalid" });
+  assert.ok(calls.some((call) => call.sql === "COMMIT"));
+  assert.ok(!calls.some((call) => call.sql === "ROLLBACK"));
   assert.ok(!calls.some((call) => call.sql.includes("INSERT INTO user_sessions")));
 });
 
