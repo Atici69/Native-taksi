@@ -9,6 +9,14 @@ import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'map/destination_picker.dart';
 
+String formatTryMinor(int amountMinor) {
+  final absolute = amountMinor.abs();
+  final lira = absolute ~/ 100;
+  final kurus = (absolute % 100).toString().padLeft(2, '0');
+  final sign = amountMinor < 0 ? '-' : '';
+  return '$sign$lira,$kurus ₺';
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -130,6 +138,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _driverOnline = false;
   DevicePosition? _driverCurrentPosition;
   bool _requestingTaxi = false;
+  bool _loadingWallet = false;
   bool _loadingVehicles = false;
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
@@ -295,10 +304,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
             const SizedBox(height: 12),
             _ActionCard(
               icon: Icons.account_balance_wallet_outlined,
-              title: _isDriver ? l10n.wallet : l10n.payments,
-              subtitle: _isDriver ? l10n.walletSubtitle : l10n.paymentsSubtitle,
+              title: l10n.wallet,
+              subtitle: _isDriver ? l10n.walletSubtitle : l10n.passengerWalletSubtitle,
               action: l10n.open,
-              onTap: () => _showMessage(l10n.walletPending),
+              onTap: _openWallet,
             ),
           ],
         ),
@@ -675,6 +684,89 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       _showMessage(l10n.rideRequestFailed);
     } finally {
       if (mounted) setState(() => _requestingTaxi = false);
+    }
+  }
+
+  Future<void> _openWallet() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_isDriver) {
+      _showMessage(l10n.walletPending);
+      return;
+    }
+    if (_loadingWallet) return;
+    setState(() => _loadingWallet = true);
+    try {
+      final wallet = await widget.gateway.passengerWallet();
+      final rawBalance = wallet['balanceMinor'];
+      final balanceMinor = rawBalance is num
+          ? rawBalance.toInt()
+          : int.tryParse(rawBalance?.toString() ?? '');
+      if (balanceMinor == null || balanceMinor < 0) {
+        throw const FormatException('Passenger wallet balance is invalid.');
+      }
+      final entries = await widget.gateway.passengerWalletLedger(limit: 5);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.wallet),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${l10n.walletBalance}: ${formatTryMinor(balanceMinor)}',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF142B45),
+                      ),
+                ),
+                const SizedBox(height: 12),
+                Text(l10n.walletTopUpUnavailable),
+                const SizedBox(height: 18),
+                Text(
+                  l10n.walletMovements,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                if (entries.isEmpty)
+                  Text(l10n.noWalletMovements)
+                else
+                  ...entries.map((entry) {
+                    final rawAmount = entry['amountMinor'];
+                    final amount = rawAmount is num
+                        ? rawAmount.toInt()
+                        : int.tryParse(rawAmount?.toString() ?? '') ?? 0;
+                    final credit = entry['direction'] == 'credit';
+                    final event = entry['eventType']?.toString();
+                    final label = event == 'wallet.top_up'
+                        ? l10n.walletTopUp
+                        : event == 'wallet.payment'
+                            ? l10n.walletPayment
+                            : l10n.walletMovement;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '$label · ${credit ? '+' : '−'}${formatTryMinor(amount)}',
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.close),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) _showMessage(l10n.walletLoadFailed);
+    } finally {
+      if (mounted) setState(() => _loadingWallet = false);
     }
   }
 
