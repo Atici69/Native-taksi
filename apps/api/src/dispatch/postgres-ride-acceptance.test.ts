@@ -72,6 +72,7 @@ test("acceptance atomically checks eligibility, positive wallet and records ride
   assert.equal(result.replayed, false);
   assert.ok(calls.some((call) => call.sql.includes("UPDATE rides SET status = 'accepted'")));
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO ride_events")));
+  assert.ok(calls.some((call) => call.sql.includes("driver_user_id = $3 AND ride_id <> $1")));
   assert.ok(calls.some((call) => call.sql === "COMMIT"));
 });
 
