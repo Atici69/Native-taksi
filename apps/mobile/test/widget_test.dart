@@ -315,7 +315,7 @@ void main() {
     await tester.tap(openWallet);
     await tester.pumpAndSettle();
 
-    expect(find.text('TAG Cüzdan'), findsNWidgets(2));
+    expect(find.text('TAG Cüzdanım'), findsNWidgets(2));
     expect(find.text('TAG Cüzdan bakiyesi: 123,45 ₺'), findsOneWidget);
     expect(find.textContaining('ödeme sağlayıcısı'), findsOneWidget);
     expect(find.text('Cüzdan yükleme · +50,00 ₺'), findsOneWidget);
