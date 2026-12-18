@@ -99,5 +99,14 @@
   "tapMapToChooseDestination": "Varış noktasını seçmek için haritaya dokun veya varış noktası olmadan devam et.",
   "destination": "Varış noktası",
   "continueWithoutDestination": "Varış noktası olmadan devam et",
-  "confirmDestination": "Varış noktasını onayla"
+  "confirmDestination": "Varış noktasını onayla",
+  "passengerWalletSubtitle": "Bakiye, yükleme ve cüzdan hareketlerini görüntüle.",
+  "walletBalance": "TAG Cüzdan bakiyesi",
+  "walletTopUpUnavailable": "Bakiye yükleme, ödeme sağlayıcısı ve mutabakat bağlantısı tamamlanana kadar kullanıma kapalıdır.",
+  "walletMovements": "Son cüzdan hareketleri",
+  "noWalletMovements": "Henüz cüzdan hareketi yok.",
+  "walletTopUp": "Cüzdan yükleme",
+  "walletPayment": "Cüzdan ödemesi",
+  "walletMovement": "Cüzdan hareketi",
+  "walletLoadFailed": "TAG Cüzdan bilgileri alınamadı."
 }
