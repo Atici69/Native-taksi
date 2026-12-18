@@ -103,12 +103,21 @@ export class PostgresRideDispatchRepository {
     try {
       await client.query("BEGIN");
 
-      const presence = await client.query<{ vehicle_id: string }>(
-        "SELECT dp.vehicle_id FROM driver_presence dp JOIN driver_location_consents lc ON lc.driver_user_id = dp.driver_user_id AND lc.granted_at IS NOT NULL AND lc.revoked_at IS NULL JOIN driver_applications da ON da.user_id = dp.driver_user_id AND da.status = 'approved' JOIN user_roles ur ON ur.user_id = dp.driver_user_id AND ur.role = 'driver' JOIN vehicles v ON v.id = dp.vehicle_id AND v.driver_user_id = dp.driver_user_id AND v.approval_status = 'approved' AND v.is_active = true WHERE dp.driver_user_id = $1 AND dp.status = 'online' LIMIT 1 FOR UPDATE OF dp",
-        [input.authenticatedDriverId],
+      // Lock the ride before locking driver presence, offers or wallet rows.
+      // Competing drivers therefore serialize on one stable lock and cannot
+      // deadlock while the winner expires the other offers.
+      const ride = await client.query<{
+        passenger_user_id: string;
+        driver_user_id: string | null;
+        vehicle_id: string | null;
+        accepted_at: Date | null;
+        status: string;
+      }>(
+        "SELECT passenger_user_id::text, driver_user_id::text, vehicle_id::text, accepted_at, status::text FROM rides WHERE id = $1 AND (dispatch_expires_at IS NULL OR dispatch_expires_at > $2) FOR UPDATE",
+        [input.rideId, input.now],
       );
-      const vehicleId = presence.rows[0]?.vehicle_id;
-      if (!vehicleId) throw new Error("Driver is not eligible or online.");
+      const rideRow = ride.rows[0];
+      if (!rideRow) throw new Error("Ride is no longer available for acceptance.");
 
       const existingEvent = await client.query<{
         actor_user_id: string | null;
@@ -119,25 +128,35 @@ export class PostgresRideDispatchRepository {
       );
       if (existingEvent.rows[0]) {
         if (existingEvent.rows[0].actor_user_id !== input.authenticatedDriverId ||
-          existingEvent.rows[0].next_status !== "accepted") {
+          existingEvent.rows[0].next_status !== "accepted" ||
+          rideRow.driver_user_id !== input.authenticatedDriverId ||
+          !rideRow.vehicle_id || !rideRow.accepted_at ||
+          !["accepted", "driver_arrived", "in_progress", "completed"].includes(rideRow.status)) {
           throw new Error("Idempotency key was already used for a different ride action.");
         }
-        const accepted = await client.query<{ vehicle_id: string; accepted_at: Date; status: AcceptedRide["status"] }>(
-          "SELECT vehicle_id::text, accepted_at, status::text AS status FROM rides WHERE id = $1 AND driver_user_id = $2 AND status IN ('accepted', 'driver_arrived', 'in_progress', 'completed')",
-          [input.rideId, input.authenticatedDriverId],
-        );
-        const row = accepted.rows[0];
-        if (!row) throw new Error("Previously accepted ride is no longer available.");
         await client.query("COMMIT");
         return {
           rideId: input.rideId,
           driverId: input.authenticatedDriverId,
-          vehicleId: row.vehicle_id,
-          status: row.status,
-          acceptedAt: row.accepted_at,
+          vehicleId: rideRow.vehicle_id,
+          status: rideRow.status as AcceptedRide["status"],
+          acceptedAt: rideRow.accepted_at,
           replayed: true,
         };
       }
+      if (rideRow.status !== "requested") {
+        throw new Error("Ride is no longer available for acceptance.");
+      }
+      if (rideRow.passenger_user_id === input.authenticatedDriverId) {
+        throw new Error("A passenger cannot accept their own ride.");
+      }
+
+      const presence = await client.query<{ vehicle_id: string }>(
+        "SELECT dp.vehicle_id FROM driver_presence dp JOIN driver_location_consents lc ON lc.driver_user_id = dp.driver_user_id AND lc.granted_at IS NOT NULL AND lc.revoked_at IS NULL JOIN driver_applications da ON da.user_id = dp.driver_user_id AND da.status = 'approved' JOIN user_roles ur ON ur.user_id = dp.driver_user_id AND ur.role = 'driver' JOIN vehicles v ON v.id = dp.vehicle_id AND v.driver_user_id = dp.driver_user_id AND v.approval_status = 'approved' AND v.is_active = true WHERE dp.driver_user_id = $1 AND dp.status = 'online' LIMIT 1 FOR UPDATE OF dp",
+        [input.authenticatedDriverId],
+      );
+      const vehicleId = presence.rows[0]?.vehicle_id;
+      if (!vehicleId) throw new Error("Driver is not eligible or online.");
 
       const offerResult = await client.query<{ vehicle_id: string }>(
         "SELECT vehicle_id::text FROM ride_dispatch_offers WHERE ride_id = $1 AND driver_user_id = $2 AND status = 'offered' AND expires_at > $3 FOR UPDATE",
@@ -166,14 +185,6 @@ export class PostgresRideDispatchRepository {
         [input.authenticatedDriverId],
       );
       if (activeRide.rowCount) throw new Error("Driver already has an active ride.");
-
-      const ride = await client.query<{ passenger_user_id: string; status: string }>(
-        "SELECT passenger_user_id::text, status::text FROM rides WHERE id = $1 AND (dispatch_expires_at IS NULL OR dispatch_expires_at > $2) FOR UPDATE",
-        [input.rideId, input.now],
-      );
-      const rideRow = ride.rows[0];
-      if (!rideRow || rideRow.status !== "requested") throw new Error("Ride is no longer available for acceptance.");
-      if (rideRow.passenger_user_id === input.authenticatedDriverId) throw new Error("A passenger cannot accept their own ride.");
 
       const updated = await client.query<{ accepted_at: Date }>(
         "UPDATE rides SET status = 'accepted', driver_user_id = $2, vehicle_id = $3, accepted_at = $4, version = version + 1 WHERE id = $1 AND status = 'requested' RETURNING accepted_at",
