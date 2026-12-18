@@ -96,7 +96,7 @@ test("fee cannot be enabled without a VAT rate", async () => {
 });
 
 
-test("completed ride fee snapshot is created from locked settings in the caller transaction", async () => {
+test("completed ride fee snapshot copies the immutable quote captured at request time", async () => {
   const statements: string[] = [];
   const snapshotRow = {
     enabled: true,
@@ -111,11 +111,21 @@ test("completed ride fee snapshot is created from locked settings in the caller 
   const client = {
     query: async (sql: string) => {
       statements.push(sql);
-      if (sql.includes("SELECT status::text FROM rides")) {
-        return { rows: [{ status: "completed" }], rowCount: 1 };
-      }
-      if (sql.includes("FROM passenger_service_fee_settings")) {
-        return { rows: [settingsRow({ enabled: true, vat_rate_bps: 2000, version: 4 })], rowCount: 1 };
+      if (sql.includes("SELECT status::text, requested_at")) {
+        return {
+          rows: [{
+            status: "completed",
+            requested_at: now,
+            enabled: true,
+            config_version: 4,
+            base_minor: "2000",
+            vat_rate_bps: 2000,
+            vat_minor: "400",
+            total_minor: "2400",
+            currency: "TRY",
+          }],
+          rowCount: 1,
+        };
       }
       if (sql.includes("INSERT INTO ride_passenger_service_fee_snapshots")) {
         return { rows: [snapshotRow], rowCount: 1 };
@@ -138,10 +148,11 @@ test("completed ride fee snapshot is created from locked settings in the caller 
     snapshotAt: now,
   });
   assert.ok(statements.some((sql) => sql.includes("FOR SHARE")));
+  assert.ok(!statements.some((sql) => sql.includes("passenger_service_fee_settings")));
   assert.ok(statements.some((sql) => sql.includes("ON CONFLICT (ride_id) DO NOTHING")));
 });
 
-test("disabled fee creates a zero snapshot and duplicate attempts return the original snapshot", async () => {
+test("disabled fee copies a zero request-time quote and duplicate attempts return the original snapshot", async () => {
   const statements: string[] = [];
   const original = {
     enabled: false,
@@ -157,11 +168,21 @@ test("disabled fee creates a zero snapshot and duplicate attempts return the ori
   const client = {
     query: async (sql: string) => {
       statements.push(sql);
-      if (sql.includes("SELECT status::text FROM rides")) {
-        return { rows: [{ status: "completed" }], rowCount: 1 };
-      }
-      if (sql.includes("FROM passenger_service_fee_settings")) {
-        return { rows: [settingsRow()], rowCount: 1 };
+      if (sql.includes("SELECT status::text, requested_at")) {
+        return {
+          rows: [{
+            status: "completed",
+            requested_at: now,
+            enabled: false,
+            config_version: 1,
+            base_minor: "0",
+            vat_rate_bps: 0,
+            vat_minor: "0",
+            total_minor: "0",
+            currency: "TRY",
+          }],
+          rowCount: 1,
+        };
       }
       if (sql.includes("INSERT INTO ride_passenger_service_fee_snapshots")) {
         if (inserted) return { rows: [], rowCount: 0 };
@@ -183,6 +204,7 @@ test("disabled fee creates a zero snapshot and duplicate attempts return the ori
   assert.equal(first.totalMinor, 0);
   assert.deepEqual(replay, first);
   assert.equal(statements.filter((sql) => sql.includes("INSERT INTO ride_passenger_service_fee_snapshots")).length, 2);
+  assert.ok(!statements.some((sql) => sql.includes("passenger_service_fee_settings")));
 });
 
 test("fee snapshot cannot be created for a non-completed ride", async () => {
