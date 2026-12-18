@@ -137,7 +137,9 @@ export class PostgresAuthRepository {
       );
       const row = challengeResult.rows[0];
       if (!row) {
-        await client.query("ROLLBACK");
+        // Preserve the phone/IP rate-limit counters even when the challenge ID
+        // does not exist; rolling back here would let invalid IDs bypass limits.
+        await client.query("COMMIT");
         return { status: "invalid" };
       }
 
