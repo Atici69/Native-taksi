@@ -6,13 +6,18 @@ export type DriverDocumentType =
   | "driving_license"
   | "vehicle_registration"
   | "commercial_taxi_authorization"
+  | "ibb_working_license_qr"
+  | "driver_card"
+  | "criminal_record"
+  | "src_certificate"
+  | "psychotechnical_certificate"
   | "other";
 
 const requiredDocumentTypes: readonly DriverDocumentType[] = [
   "identity",
   "driving_license",
   "vehicle_registration",
-  "commercial_taxi_authorization",
+  "ibb_working_license_qr",
 ];
 const allowedContentTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const maximumDocumentBytes = 10 * 1024 * 1024;
@@ -84,6 +89,46 @@ export class PostgresDriverOnboardingRepository {
       if (!application) throw new Error("Driver application could not be created.");
       await client.query("COMMIT");
       return { applicationId: application.id, status: application.status };
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async setDriverCardNumber(
+    authenticatedDriverId: string,
+    cardNumber: string,
+    now: Date,
+  ): Promise<void> {
+    const normalized = cardNumber.trim().toUpperCase().replace(/\\s+/g, "");
+    if (!authenticatedDriverId.trim() || !/^[A-Z0-9-]{4,40}$/.test(normalized) ||
+      !Number.isFinite(now.getTime())) {
+      throw new TypeError("Driver card number is invalid.");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const application = await client.query<{ id: string }>(
+        "SELECT id::text FROM driver_applications WHERE user_id = $1 AND status = 'draft' FOR UPDATE",
+        [authenticatedDriverId],
+      );
+      const applicationId = application.rows[0]?.id;
+      if (!applicationId) throw new Error("Driver card number can only be changed on a draft application.");
+      await client.query(
+        "UPDATE driver_applications SET driver_card_number = $2, updated_at = $3 WHERE id = $1",
+        [applicationId, normalized, now],
+      );
+      await client.query(
+        "INSERT INTO driver_application_events (application_id, actor_user_id, previous_status, next_status, note, occurred_at) VALUES ($1, $2, 'draft', 'draft', 'Driver card number updated', $3)",
+        [applicationId, authenticatedDriverId, now],
+      );
+      await client.query(
+        "INSERT INTO audit_events (actor_user_id, event_type, entity_type, entity_id, event_data, occurred_at) VALUES ($1, 'driver.card_number_updated', 'driver_application', $2, '{}'::jsonb, $3)",
+        [authenticatedDriverId, applicationId, now],
+      );
+      await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -292,8 +337,8 @@ export class PostgresDriverOnboardingRepository {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const application = await client.query<{ id: string; status: string }>(
-        "SELECT id::text, status::text FROM driver_applications WHERE user_id = $1 FOR UPDATE",
+      const application = await client.query<{ id: string; status: string; driver_card_number: string | null }>(
+        "SELECT id::text, status::text, driver_card_number FROM driver_applications WHERE user_id = $1 FOR UPDATE",
         [authenticatedDriverId],
       );
       const row = application.rows[0];
@@ -305,6 +350,9 @@ export class PostgresDriverOnboardingRepository {
       const uploadedTypes = new Set(documents.rows.map((document) => document.document_type));
       const missing = requiredDocumentTypes.filter((type) => !uploadedTypes.has(type));
       if (missing.length) throw new Error("Required documents are missing: " + missing.join(", "));
+      if (!row.driver_card_number && !uploadedTypes.has("driver_card")) {
+        throw new Error("A driver card upload or driver card number is required.");
+      }
       const vehicle = await client.query(
         "SELECT 1 FROM vehicles WHERE driver_user_id = $1 LIMIT 1",
         [authenticatedDriverId],
