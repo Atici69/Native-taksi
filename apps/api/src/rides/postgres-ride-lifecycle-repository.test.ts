@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool, PoolClient } from "pg";
 import { PostgresRideLifecycleRepository } from "./postgres-ride-lifecycle-repository.js";
+import { PostgresDriverServiceFeeRepository } from "../fees/postgres-driver-service-fee-repository.js";
 
 const now = new Date("2026-12-17T12:00:00.000Z");
 
@@ -12,6 +13,7 @@ function fakePool(options: {
   participant?: boolean;
   feeEnabled?: boolean;
   rideStatus?: string;
+  driverFeeEnabled?: boolean;
 } = {}) {
   const calls: string[] = [];
   const client = {
@@ -24,6 +26,18 @@ function fakePool(options: {
       };
       if (sql.includes("FROM rides WHERE id = $1 AND driver_user_id")) return {
         rows: [{ status: options.status ?? "driver_arrived", vehicle_id: "vehicle-1" }],
+        rowCount: 1,
+      };
+      if (sql.includes("FROM driver_service_fee_settings")) return {
+        rows: [{
+          enabled: options.driverFeeEnabled ?? false,
+          rate_bps: 1000,
+          vat_rate_bps: options.driverFeeEnabled ? 2000 : 0,
+          version: 3,
+          updated_by: null,
+          updated_at: now,
+          change_reason: "test",
+        }],
         rowCount: 1,
       };
       if (sql.includes("FROM meter_devices")) return {
@@ -97,6 +111,20 @@ test("driver can start only after arrival and registered meter device", async ()
   assert.equal(result.status, "in_progress");
   assert.ok(calls.some((sql) => sql.includes("UPDATE rides SET status = 'in_progress'")));
   assert.ok(calls.some((sql) => sql.includes("actor_user_id = $3")));
+});
+
+test("ride start locks the driver service fee rate and VAT snapshot", async () => {
+  const { pool, calls } = fakePool({ status: "driver_arrived", driverFeeEnabled: true });
+  const feeRepository = new PostgresDriverServiceFeeRepository(pool);
+  const result = await new PostgresRideLifecycleRepository(pool, feeRepository).startRide({
+    rideId: "ride-1",
+    authenticatedDriverId: "driver-1",
+    idempotencyKey: "start-with-fee-1",
+    now,
+  });
+  assert.equal(result.status, "in_progress");
+  assert.ok(calls.some((sql) => sql.includes("FROM driver_service_fee_settings") && sql.includes("FOR SHARE")));
+  assert.ok(calls.some((sql) => sql.includes("driver_service_fee_rate_bps_snapshot")));
 });
 
 test("participants can cancel before trip start but not during trip", async () => {
