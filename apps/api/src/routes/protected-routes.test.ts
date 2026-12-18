@@ -8,6 +8,7 @@ import type { PostgresDriverReviewRepository } from "../admin/postgres-driver-re
 import type { WalletTopUpRepository } from "../wallet/top-up.js";
 import type { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
 import type { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
+import type { PostgresPassengerWalletRepository } from "../wallet/postgres-passenger-wallet-repository.js";
 import { buildApp } from "../app.js";
 import type { ProtectedRouteDependencies } from "./protected-routes.js";
 
@@ -52,8 +53,21 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
       markRead: async () => true,
     } as unknown as PostgresNotificationRepository,
     walletProvisioning: {
-      ensureOwnWalletAccounts: async (userId: string) => [{ accountId: "wallet-1", accountKind: "driver_available", currency: "TRY" }],
+      ensureOwnWalletAccounts: async (userId: string) => {
+        calls.push({ method: "wallet-provision", input: userId });
+        return [{ accountId: "wallet-1", accountKind: role === "passenger" ? "passenger_available" : "driver_available", currency: "TRY" }];
+      },
     } as unknown as PostgresWalletAccountProvisioningRepository,
+    passengerWallet: {
+      getBalance: async (userId: string) => {
+        calls.push({ method: "passenger-wallet-balance", input: userId });
+        return 12345;
+      },
+      getLedgerHistory: async (userId: string, limit: number) => {
+        calls.push({ method: "passenger-wallet-ledger", input: { userId, limit } });
+        return [];
+      },
+    } as unknown as PostgresPassengerWalletRepository,
   };
   const app = await buildApp({
     config: { NODE_ENV: "test", HOST: "127.0.0.1", PORT: 8080 },
@@ -105,6 +119,42 @@ test("driver cannot create passenger ride request but can accept a ride", async 
   assert.equal(accepted.statusCode, 200);
   const call = calls.find((item) => item.method === "accept");
   assert.equal((call?.input as { authenticatedDriverId: string }).authenticatedDriverId, "driver-user-1");
+  await app.close();
+});
+
+test("passenger can read only their own TAG Wallet balance and history", async () => {
+  const { app, calls } = await createApp("passenger");
+  const balance = await app.inject({
+    method: "GET",
+    url: "/v1/passenger/wallet",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(balance.statusCode, 200);
+  assert.deepEqual(balance.json(), { balanceMinor: 12345, currency: "TRY" });
+  assert.ok(calls.some((call) => call.method === "wallet-provision" && call.input === "passenger-user-1"));
+  assert.ok(calls.some((call) => call.method === "passenger-wallet-balance" && call.input === "passenger-user-1"));
+
+  const ledger = await app.inject({
+    method: "GET",
+    url: "/v1/passenger/wallet/ledger?limit=5",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(ledger.statusCode, 200);
+  assert.deepEqual(ledger.json(), { entries: [] });
+  assert.ok(calls.some((call) => call.method === "passenger-wallet-ledger" &&
+    (call.input as { userId: string; limit: number }).userId === "passenger-user-1" &&
+    (call.input as { userId: string; limit: number }).limit === 5));
+  await app.close();
+});
+
+test("driver cannot access passenger TAG Wallet endpoints", async () => {
+  const { app } = await createApp("driver");
+  const response = await app.inject({
+    method: "GET",
+    url: "/v1/passenger/wallet",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(response.statusCode, 403);
   await app.close();
 });
 
