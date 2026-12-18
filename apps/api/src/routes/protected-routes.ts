@@ -264,6 +264,9 @@ export async function registerProtectedRoutes(
     if (!dependencies.driverServiceFee) return reply.code(503).send({ error: "driver_service_fee_unavailable" });
     const parsed = driverServiceFeeSettingsSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    if (parsed.data.enabled && !dependencies.meterEvidence) {
+      return reply.code(409).send({ error: "verified_meter_provider_required" });
+    }
     try {
       const settings = await dependencies.driverServiceFee.updateSettings({
         actorUserId: user.userId,
