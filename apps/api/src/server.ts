@@ -15,6 +15,7 @@ import { PostgresDriverOnboardingRepository } from "./identity/driver-onboarding
 import { PostgresDealerWalletRepository } from "./wallet/postgres-dealer-wallet-repository.js";
 import { PostgresRideLifecycleRepository } from "./rides/postgres-ride-lifecycle-repository.js";
 import { PostgresPassengerServiceFeeRepository } from "./fees/postgres-passenger-service-fee-repository.js";
+import { PostgresDriverServiceFeeRepository } from "./fees/postgres-driver-service-fee-repository.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
@@ -22,7 +23,8 @@ const pool = config.DATABASE_URL
   : undefined;
 
 const authRepository = pool ? new PostgresAuthRepository(pool) : undefined;
-const protectedRoutes = pool && authRepository
+const driverServiceFeeRepository = pool ? new PostgresDriverServiceFeeRepository(pool) : undefined;
+const protectedRoutes = pool && authRepository && driverServiceFeeRepository
   ? {
       auth: authRepository,
       locations: new PostgresDriverLocationRepository(pool),
@@ -36,8 +38,9 @@ const protectedRoutes = pool && authRepository
       messaging: { repository: new PostgresRideMessagingRepository(pool) },
       driverOnboarding: new PostgresDriverOnboardingRepository(pool),
       dealerWallet: new PostgresDealerWalletRepository(pool),
-      rideLifecycle: new PostgresRideLifecycleRepository(pool),
+      rideLifecycle: new PostgresRideLifecycleRepository(pool, driverServiceFeeRepository),
       passengerServiceFee: new PostgresPassengerServiceFeeRepository(pool),
+      driverServiceFee: driverServiceFeeRepository,
     }
   : undefined;
 
