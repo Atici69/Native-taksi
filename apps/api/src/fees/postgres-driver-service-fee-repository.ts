@@ -87,11 +87,11 @@ export class PostgresDriverServiceFeeRepository {
     now: Date;
   }): Promise<DriverServiceFeeSettings> {
     if (!input.actorUserId.trim() ||
-      !Number.isInteger(input.rateBps) || input.rateBps < 0 || input.rateBps > 10_000 ||
+      input.rateBps !== 1_000 ||
       !Number.isInteger(input.vatRateBps) || input.vatRateBps < 0 || input.vatRateBps > 10_000 ||
       !input.reason.trim() || input.reason.trim().length > 200 ||
       !Number.isFinite(input.now.getTime())) {
-      throw new TypeError("Driver service fee update is invalid.");
+      throw new TypeError("Driver service fee update is invalid; the contractual rate is fixed at 10%.");
     }
     if (input.enabled && (input.rateBps <= 0 || input.vatRateBps <= 0)) {
       throw new TypeError("Driver service fee rate and VAT must be configured before enabling collection.");
