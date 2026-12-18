@@ -17,6 +17,19 @@ const requiredDocumentTypes: readonly DriverDocumentType[] = [
 const allowedContentTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
 const maximumDocumentBytes = 10 * 1024 * 1024;
 
+function isSafePrivateObjectKey(objectKey: string, ownerUserId: string): boolean {
+  const segments = objectKey.split("/");
+  return segments.length >= 4 &&
+    segments[0] === "drivers" &&
+    segments[1] === ownerUserId &&
+    segments.slice(2).every((segment) =>
+      segment.length > 0 &&
+      segment !== "." &&
+      segment !== ".." &&
+      /^[A-Za-z0-9._-]{1,128}$/.test(segment),
+    );
+}
+
 export interface DriverVehicleInput {
   plateNumber: string;
   make: string;
@@ -147,9 +160,14 @@ export class PostgresDriverOnboardingRepository {
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
     });
-    const expectedPrefix = "drivers/" + input.authenticatedDriverId + "/";
-    if (!intent.objectKey.startsWith(expectedPrefix) ||
-      !intent.uploadUrl.startsWith("https://") ||
+    let uploadUrl: URL;
+    try {
+      uploadUrl = new URL(intent.uploadUrl);
+    } catch {
+      throw new Error("Private storage provider returned an invalid upload intent.");
+    }
+    if (!isSafePrivateObjectKey(intent.objectKey, input.authenticatedDriverId) ||
+      uploadUrl.protocol !== "https:" || uploadUrl.username.length > 0 || uploadUrl.password.length > 0 ||
       !Number.isFinite(intent.expiresAt.getTime()) ||
       intent.expiresAt <= input.now ||
       intent.expiresAt.getTime() > input.now.getTime() + 15 * 60 * 1000) {
@@ -169,11 +187,26 @@ export class PostgresDriverOnboardingRepository {
     now: Date;
     storage: PrivateDocumentStorageProvider;
   }): Promise<string> {
-    const expectedPrefix = "drivers/" + input.authenticatedDriverId + "/";
-    if (!input.authenticatedDriverId.trim() || !input.objectKey.startsWith(expectedPrefix) ||
+    if (!input.authenticatedDriverId.trim() ||
+      !isSafePrivateObjectKey(input.objectKey, input.authenticatedDriverId) ||
       !Number.isFinite(input.now.getTime())) {
       throw new TypeError("Document upload finalization is invalid.");
     }
+    const preflight = await this.pool.query<{
+      document_type: DriverDocumentType;
+      status: string;
+      expires_at: Date;
+    }>(
+      "SELECT document_type, status::text, expires_at FROM driver_document_upload_intents WHERE owner_user_id = $1 AND object_key = $2",
+      [input.authenticatedDriverId, input.objectKey],
+    );
+    const preflightIntent = preflight.rows[0];
+    if (!preflightIntent || preflightIntent.document_type !== input.documentType ||
+      !["issued", "finalized"].includes(preflightIntent.status) ||
+      (preflightIntent.status === "issued" && preflightIntent.expires_at <= input.now)) {
+      throw new Error("Document upload intent does not belong to this user/type or is no longer active.");
+    }
+
     const verified = await input.storage.verifyUploadedObject({
       ownerUserId: input.authenticatedDriverId,
       objectKey: input.objectKey,
@@ -204,19 +237,23 @@ export class PostgresDriverOnboardingRepository {
       if (!intent || intent.document_type !== input.documentType) {
         throw new Error("Document upload intent does not belong to this user/type.");
       }
+      if (intent.expected_content_type !== verified.contentType ||
+        verified.sizeBytes > intent.maximum_size_bytes) {
+        throw new Error("Document upload does not match its signed intent metadata.");
+      }
       if (intent.status === "finalized") {
-        const existing = await client.query<{ id: string }>(
-          "SELECT id::text FROM driver_application_documents WHERE storage_object_key = $1",
+        const existing = await client.query<{ id: string; content_sha256: string }>(
+          "SELECT id::text, content_sha256 FROM driver_application_documents WHERE storage_object_key = $1",
           [input.objectKey],
         );
-        const existingId = existing.rows[0]?.id;
-        if (!existingId) throw new Error("Finalized document metadata is missing.");
+        const existingDocument = existing.rows[0];
+        if (!existingDocument || existingDocument.content_sha256 !== verified.sha256) {
+          throw new Error("Finalized document object no longer matches its verified content hash.");
+        }
         await client.query("COMMIT");
-        return existingId;
+        return existingDocument.id;
       }
-      if (intent.status !== "issued" || intent.expires_at <= input.now ||
-        intent.expected_content_type !== verified.contentType ||
-        verified.sizeBytes > intent.maximum_size_bytes) {
+      if (intent.status !== "issued" || intent.expires_at <= input.now) {
         throw new Error("Document upload does not match its active signed intent.");
       }
       const application = await client.query(
