@@ -124,7 +124,7 @@ export class PostgresDriverServiceFeeRepository {
     }
   }
 
-  async captureAtRideStart(client: PoolClient, rideId: string): Promise<void> {
+  async getSettingsForRideStart(client: PoolClient): Promise<DriverServiceFeeSettings> {
     const settingsResult = await client.query<SettingsRow>(
       "SELECT enabled, rate_bps, vat_rate_bps, version, updated_by::text, updated_at, change_reason FROM driver_service_fee_settings WHERE singleton_id = 1 FOR SHARE",
     );
@@ -133,11 +133,7 @@ export class PostgresDriverServiceFeeRepository {
     if (settings.enabled && (settings.rate_bps <= 0 || settings.vat_rate_bps <= 0)) {
       throw new Error("Driver service fee cannot be enabled without a configured rate and VAT.");
     }
-    const updated = await client.query(
-      "UPDATE rides SET driver_service_fee_enabled_snapshot = $2, driver_service_fee_config_version = $3, driver_service_fee_rate_bps_snapshot = $4, driver_service_fee_vat_rate_bps_snapshot = $5 WHERE id = $1 AND status = 'driver_arrived'",
-      [rideId, settings.enabled, settings.version, settings.rate_bps, settings.vat_rate_bps],
-    );
-    if (updated.rowCount !== 1) throw new Error("Driver service fee settings could not be locked to the ride start.");
+    return mapSettings(settings);
   }
 
   async createCompletedRideFeeAndPostLedger(
