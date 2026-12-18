@@ -6,7 +6,7 @@ void main() {
     await tester.pumpWidget(const TagTaksiApp());
 
     expect(find.text('Yolcu modu'), findsOneWidget);
-    expect(find.text('Taksi çağır'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Taksi çağır'), findsOneWidget);
 
     await tester.tap(find.text('Sürücü'));
     await tester.pumpAndSettle();
