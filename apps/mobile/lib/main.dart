@@ -139,6 +139,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   DevicePosition? _driverCurrentPosition;
   bool _requestingTaxi = false;
   bool _loadingWallet = false;
+  bool _loadingAccountRoles = true;
+  bool _canUsePassenger = false;
+  bool _canUseDriver = false;
   bool _loadingVehicles = false;
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
@@ -150,6 +153,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     super.initState();
     _locationService = LocationService(widget.locationGateway ?? GeolocatorGateway());
     WidgetsBinding.instance.addObserver(this);
+    _loadAccountRoles();
   }
 
   @override
@@ -171,6 +175,20 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (_loadingAccountRoles) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_canUsePassenger && !_canUseDriver) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.appTitle)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(l10n.accountRoleUnavailable, textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
     final title = _isDriver ? l10n.driverMode : l10n.passengerMode;
     return Scaffold(
       appBar: AppBar(
@@ -237,14 +255,16 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black54),
             ),
             const SizedBox(height: 20),
-            _ModeSwitcher(
-              mode: _mode,
-              onChanged: (mode) {
-                setState(() => _mode = mode);
-                if (mode == AppMode.driver) _loadDriverVehicles();
-              },
-            ),
-            const SizedBox(height: 18),
+            if (_canUsePassenger && _canUseDriver) ...[
+              _ModeSwitcher(
+                mode: _mode,
+                onChanged: (mode) {
+                  setState(() => _mode = mode);
+                  if (mode == AppMode.driver) _loadDriverVehicles();
+                },
+              ),
+              const SizedBox(height: 18),
+            ],
             if (_isDriver) ...[
               _DriverStatusCard(
                 online: _driverOnline,
@@ -324,6 +344,34 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         },
       ),
     );
+  }
+
+  Future<void> _loadAccountRoles() async {
+    try {
+      final profile = await widget.gateway.currentUser();
+      final rawRoles = profile['roles'];
+      final roles = rawRoles is List
+          ? rawRoles.map((role) => role.toString()).toSet()
+          : <String>{};
+      final passenger = roles.contains('passenger');
+      final driver = roles.contains('driver');
+      if (!mounted) return;
+      setState(() {
+        _canUsePassenger = passenger;
+        _canUseDriver = driver;
+        _mode = driver && !passenger ? AppMode.driver : AppMode.passenger;
+        _loadingAccountRoles = false;
+      });
+      if (driver && !passenger) _loadDriverVehicles();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _canUsePassenger = false;
+          _canUseDriver = false;
+          _loadingAccountRoles = false;
+        });
+      }
+    }
   }
 
   Future<void> _loadDriverVehicles() async {
