@@ -51,7 +51,7 @@ export class PostgresRideDispatchRepository {
         distance_meters: string;
         preferred_language: "tr" | "en" | "ar";
       }>(
-        "SELECT dp.driver_user_id::text AS driver_id, dp.vehicle_id::text AS vehicle_id, ST_Distance(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)::text AS distance_meters, u.preferred_language FROM driver_presence dp JOIN driver_applications da ON da.user_id = dp.driver_user_id AND da.status = 'approved' JOIN user_roles ur ON ur.user_id = dp.driver_user_id AND ur.role = 'driver' JOIN driver_location_consents lc ON lc.driver_user_id = dp.driver_user_id AND lc.granted_at IS NOT NULL AND lc.revoked_at IS NULL JOIN vehicles v ON v.id = dp.vehicle_id AND v.driver_user_id = dp.driver_user_id AND v.approval_status = 'approved' AND v.is_active = true JOIN driver_live_locations loc ON loc.driver_user_id = dp.driver_user_id AND loc.expires_at > $3 JOIN app_users u ON u.id = dp.driver_user_id AND u.is_active = true JOIN wallet_account_balances wb ON wb.owner_user_id = dp.driver_user_id AND wb.account_kind = 'driver_available' AND wb.balance_minor > 0 WHERE dp.status = 'online' AND NOT EXISTS (SELECT 1 FROM rides active WHERE active.driver_user_id = dp.driver_user_id AND active.status IN ('accepted', 'driver_arrived', 'in_progress')) AND ST_DWithin(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, 3000) ORDER BY ST_Distance(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography), dp.driver_user_id LIMIT $4",
+        "SELECT dp.driver_user_id::text AS driver_id, dp.vehicle_id::text AS vehicle_id, ST_Distance(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography)::text AS distance_meters, u.preferred_language FROM driver_presence dp JOIN driver_applications da ON da.user_id = dp.driver_user_id AND da.status = 'approved' JOIN user_roles ur ON ur.user_id = dp.driver_user_id AND ur.role = 'driver' JOIN driver_location_consents lc ON lc.driver_user_id = dp.driver_user_id AND lc.granted_at IS NOT NULL AND lc.revoked_at IS NULL JOIN vehicles v ON v.id = dp.vehicle_id AND v.driver_user_id = dp.driver_user_id AND v.approval_status = 'approved' AND v.is_active = true JOIN driver_live_locations loc ON loc.driver_user_id = dp.driver_user_id AND loc.expires_at > $3 JOIN app_users u ON u.id = dp.driver_user_id AND u.is_active = true JOIN wallet_account_balances wb ON wb.owner_user_id = dp.driver_user_id AND wb.account_kind = 'driver_available' AND wb.balance_minor > 0 WHERE dp.status = 'online' AND NOT EXISTS (SELECT 1 FROM rides active WHERE active.driver_user_id = dp.driver_user_id AND active.status IN ('accepted', 'driver_arrived', 'in_progress')) AND ST_DWithin(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, 3000) ORDER BY ST_Distance(loc.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography), dp.driver_user_id LIMIT $4 FOR UPDATE OF dp SKIP LOCKED",
         [Number(ride.latitude), Number(ride.longitude), now, maxDrivers],
       );
 
@@ -188,6 +188,12 @@ export class PostgresRideDispatchRepository {
       );
       await client.query(
         "UPDATE ride_dispatch_offers SET status = 'expired', responded_at = $2 WHERE ride_id = $1 AND driver_user_id <> $3 AND status = 'offered'",
+        [input.rideId, input.now, input.authenticatedDriverId],
+      );
+      // A driver may have offers for several rides. Once one is accepted,
+      // expire every other outstanding offer so the app cannot show stale work.
+      await client.query(
+        "UPDATE ride_dispatch_offers SET status = 'expired', responded_at = $2 WHERE driver_user_id = $3 AND ride_id <> $1 AND status = 'offered'",
         [input.rideId, input.now, input.authenticatedDriverId],
       );
       await client.query(
