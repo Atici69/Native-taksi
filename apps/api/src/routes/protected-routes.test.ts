@@ -52,6 +52,7 @@ async function createApp(role: "passenger" | "driver" | "dealer" | "operations")
     walletTopUps: {} as WalletTopUpRepository,
     driverOnboarding: {
       createOrGetApplication: async () => ({ applicationId: "application-1", status: "draft" }),
+      setDriverCardNumber: async (userId: string, cardNumber: string) => calls.push({ method: "driver-card-number", input: { userId, cardNumber } }),
       submitApplication: async () => undefined,
       createVehicle: async () => "vehicle-1",
       activateOwnVehicle: async () => undefined,
@@ -188,6 +189,27 @@ test("passenger can open a driver application but private uploads stay disabled 
     payload: { documentType: "identity", contentType: "application/pdf", sizeBytes: 1024 },
   });
   assert.equal(upload.statusCode, 403);
+  await app.close();
+});
+
+test("driver can save a driver card number and IBB QR document type is accepted by the route schema", async () => {
+  const { app, calls } = await createApp("driver");
+  const card = await app.inject({
+    method: "PUT",
+    url: "/v1/driver/applications/driver-card-number",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { cardNumber: "AB 1234" },
+  });
+  assert.equal(card.statusCode, 204);
+  assert.ok(calls.some((call) => call.method === "driver-card-number"));
+
+  const upload = await app.inject({
+    method: "POST",
+    url: "/v1/driver/documents/upload-intent",
+    headers: { authorization: `Bearer ${token}` },
+    payload: { documentType: "ibb_working_license_qr", contentType: "image/png", sizeBytes: 1024 },
+  });
+  assert.equal(upload.statusCode, 503);
   await app.close();
 });
 
