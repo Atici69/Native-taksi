@@ -32,6 +32,13 @@ test("approved driver receives only a driver wallet account", async () => {
   assert.deepEqual(accounts.map((account) => account.accountKind), ["driver_available"]);
 });
 
+test("passenger receives a separate passenger wallet account", async () => {
+  const { pool, calls } = fakePool(["passenger"]);
+  const accounts = await new PostgresWalletAccountProvisioningRepository(pool).ensureOwnWalletAccounts("passenger-1");
+  assert.deepEqual(accounts.map((account) => account.accountKind), ["passenger_available"]);
+  assert.ok(calls.some((call) => call.sql.includes("ur.role = 'passenger'")));
+});
+
 test("dealer receives only a dealer clearing account", async () => {
   const { pool } = fakePool(["dealer"]);
   const accounts = await new PostgresWalletAccountProvisioningRepository(pool).ensureOwnWalletAccounts("dealer-1");
@@ -48,6 +55,6 @@ test("users without an approved driver or dealer role cannot provision wallets",
   const { pool } = fakePool(["passenger"]);
   await assert.rejects(
     new PostgresWalletAccountProvisioningRepository(pool).ensureOwnWalletAccounts("passenger-1"),
-    /Only an approved driver or dealer/,
+    /Only a passenger, approved driver or dealer/,
   );
 });
