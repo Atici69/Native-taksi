@@ -36,9 +36,6 @@ function makePool(options: {
           ? { rows: [{ actor_user_id: "driver-1", next_status: "accepted" }], rowCount: 1 }
           : { rows: [], rowCount: 0 };
       }
-      if (sql.includes("FROM rides WHERE id = $1 AND driver_user_id")) {
-        return { rows: [{ vehicle_id: "vehicle-1", accepted_at: command.now, status: "in_progress" }], rowCount: 1 };
-      }
       if (sql.includes("FROM wallet_accounts")) return { rows: [{ id: "wallet-1" }], rowCount: 1 };
       if (sql.includes("FROM wallet_account_balances")) {
         return { rows: [{ balance_minor: options.balance ?? "1000" }], rowCount: 1 };
@@ -47,9 +44,18 @@ function makePool(options: {
         return { rows: options.activeRide ? [{}] : [], rowCount: options.activeRide ? 1 : 0 };
       }
       if (sql.includes("FROM rides WHERE id = $1 AND (dispatch_expires_at")) {
-        return options.rideStatus === "missing"
-          ? { rows: [], rowCount: 0 }
-          : { rows: [{ passenger_user_id: "passenger-1", status: options.rideStatus ?? "requested" }], rowCount: 1 };
+        if (options.rideStatus === "missing") return { rows: [], rowCount: 0 };
+        const replay = options.event === true;
+        return {
+          rows: [{
+            passenger_user_id: "passenger-1",
+            driver_user_id: replay ? "driver-1" : null,
+            vehicle_id: replay ? "vehicle-1" : null,
+            accepted_at: replay ? command.now : null,
+            status: options.rideStatus ?? (replay ? "in_progress" : "requested"),
+          }],
+          rowCount: 1,
+        };
       }
       if (sql.includes("UPDATE rides SET status = 'accepted'")) {
         return options.update === false
@@ -74,6 +80,11 @@ test("acceptance atomically checks eligibility, positive wallet and records ride
   assert.ok(calls.some((call) => call.sql.includes("INSERT INTO ride_events")));
   assert.ok(calls.some((call) => call.sql.includes("driver_user_id = $3 AND ride_id <> $1")));
   assert.ok(calls.some((call) => call.sql === "COMMIT"));
+  const rideLockIndex = calls.findIndex((call) => call.sql.includes("FROM rides WHERE id = $1 AND (dispatch_expires_at"));
+  const presenceLockIndex = calls.findIndex((call) => call.sql.includes("FROM driver_presence dp"));
+  const offerLockIndex = calls.findIndex((call) => call.sql.includes("FROM ride_dispatch_offers WHERE ride_id"));
+  assert.ok(rideLockIndex >= 0 && rideLockIndex < presenceLockIndex);
+  assert.ok(presenceLockIndex < offerLockIndex);
 });
 
 test("ineligible driver and empty wallet cannot accept rides", async () => {
