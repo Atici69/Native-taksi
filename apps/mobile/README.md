@@ -22,7 +22,7 @@ flutter run
 - Runtime Turkish, English and Arabic localization with Arabic right-to-left layout.
 - Driver online/offline control is currently local UI state only.
 - Native foreground GPS permission and current-position retrieval are implemented; live map rendering and backend location streaming are not connected yet.
-- Authentication, dispatch, payments, wallet and messaging are not connected yet.
+- Phone OTP authentication, passenger ride requests, driver dispatch/lifecycle, and passenger TAG Wallet balance/history use authenticated API contracts in feature branches. Real SMS, payment top-up/settlement, push delivery and translation providers still require external configuration.
 - The app does not calculate or emulate a certified taximeter fare. Actual fare must come from a compliant, approved taximeter / taxi financial device integration.
 
 
@@ -92,3 +92,10 @@ flutter run
 - Bu değerler yoksa kullanıcıya harita yapılandırmasının eksik olduğu açıkça gösterilir; sahte harita veya sahte adres üretilmez. Bu sürüm koordinat seçimini destekler; adres arama/ters geocoding ve rota çizimi henüz dahil değildir.
 
 - Sürücü çevrim içiyken son başarılı ön plan GPS koordinatı harita önizlemesinde gösterilir; konum güncellemesi geldikçe işaretçi yenilenir. Sürücü çevrim dışı olduğunda bu işaretçi temizlenir. Bu özellik arka plan konum takibi değildir.
+
+
+## Passenger TAG Wallet
+
+- The passenger wallet screen reads the authenticated passenger's balance and recent ledger entries from the API in integer kuruş.
+- The passenger wallet account is distinct from the driver's operating wallet and from the official taximeter fare.
+- Wallet top-up is intentionally unavailable until a licensed payment/e-money provider, merchant credentials, settlement/reconciliation and legal/tax review are completed. The app does not display a fake top-up success or invent a wallet credit.
