@@ -108,5 +108,6 @@
   "walletTopUp": "Wallet top-up",
   "walletPayment": "Wallet payment",
   "walletMovement": "Wallet activity",
-  "walletLoadFailed": "TAG Wallet information could not be loaded."
+  "walletLoadFailed": "TAG Wallet information could not be loaded.",
+  "accountRoleUnavailable": "This account has no active passenger or driver role. Contact support."
 }
