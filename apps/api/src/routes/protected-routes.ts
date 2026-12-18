@@ -9,6 +9,7 @@ import { PostgresDriverReviewRepository } from "../admin/postgres-driver-review-
 import { topUpDriverWallet, type WalletTopUpRepository } from "../wallet/top-up.js";
 import { PostgresWalletAccountProvisioningRepository } from "../wallet/postgres-account-provisioning.js";
 import { PostgresNotificationRepository } from "../notifications/postgres-notification-repository.js";
+import { PostgresPassengerWalletRepository } from "../wallet/postgres-passenger-wallet-repository.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -19,6 +20,7 @@ export interface ProtectedRouteDependencies {
   walletTopUps: WalletTopUpRepository;
   walletProvisioning: PostgresWalletAccountProvisioningRepository;
   notifications: PostgresNotificationRepository;
+  passengerWallet: PostgresPassengerWalletRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -268,6 +270,34 @@ export async function registerProtectedRoutes(
       return reply.code(200).send({ accounts });
     } catch {
       return reply.code(403).send({ error: "wallet_not_eligible" });
+    }
+  });
+
+  app.get("/v1/passenger/wallet", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "passenger")) return reply.code(403).send({ error: "forbidden" });
+    try {
+      await dependencies.walletProvisioning.ensureOwnWalletAccounts(user.userId);
+      const balanceMinor = await dependencies.passengerWallet.getBalance(user.userId);
+      return { balanceMinor, currency: "TRY" };
+    } catch {
+      return reply.code(409).send({ error: "passenger_wallet_unavailable" });
+    }
+  });
+
+  app.get("/v1/passenger/wallet/ledger", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "passenger")) return reply.code(403).send({ error: "forbidden" });
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      await dependencies.walletProvisioning.ensureOwnWalletAccounts(user.userId);
+      const entries = await dependencies.passengerWallet.getLedgerHistory(user.userId, query.data.limit);
+      return { entries };
+    } catch {
+      return reply.code(409).send({ error: "passenger_wallet_unavailable" });
     }
   });
 
