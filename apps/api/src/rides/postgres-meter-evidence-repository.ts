@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
 import type { MeterEvidenceVerifier, MeterReadingEnvelope, MeterVerificationResult } from "./lifecycle.js";
+import type { PostgresPassengerServiceFeeRepository } from "../fees/postgres-passenger-service-fee-repository.js";
 
 export interface MeterDeviceRegistration {
   vehicleId: string;
@@ -10,7 +11,10 @@ export interface MeterDeviceRegistration {
 }
 
 export class PostgresMeterEvidenceRepository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly passengerServiceFee?: PostgresPassengerServiceFeeRepository,
+  ) {}
 
   async registerDevice(input: MeterDeviceRegistration, authenticatedActorId: string): Promise<string> {
     if (!authenticatedActorId.trim() || !input.vehicleId.trim() ||
@@ -142,6 +146,8 @@ export class PostgresMeterEvidenceRepository {
         [input.rideId, input.now, reading.deviceId, reading.transactionReference, reading.amountMinor, reading.capturedAt],
       );
       if (updated.rowCount !== 1) throw new Error("Ride completion lost a concurrent state transition.");
+
+      await this.passengerServiceFee?.createCompletedRideSnapshot(client, input.rideId, input.now);
 
       await client.query(
         "INSERT INTO ride_events (ride_id, actor_user_id, previous_status, next_status, idempotency_key, event_data, occurred_at) VALUES ($1, $2, 'in_progress', 'completed', $3, jsonb_build_object('meterDeviceId', $4::text, 'meterTransactionReference', $5::text, 'amountMinor', $6::bigint, 'providerId', $7::text), $8)",

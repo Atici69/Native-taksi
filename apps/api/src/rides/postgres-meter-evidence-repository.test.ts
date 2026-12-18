@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool, PoolClient } from "pg";
+import type { PostgresPassengerServiceFeeRepository } from "../fees/postgres-passenger-service-fee-repository.js";
 import type { MeterEvidenceVerifier, MeterReadingEnvelope } from "./lifecycle.js";
 import { PostgresMeterEvidenceRepository } from "./postgres-meter-evidence-repository.js";
 
@@ -109,6 +110,32 @@ test("invalid provider signature, wrong driver, unknown device and old timestamp
   await assert.rejects(new PostgresMeterEvidenceRepository(oldMeter.pool).completeRideWithMeterEvidence({
     rideId: "ride-1", authenticatedDriverId: "driver-1", reading, verifier, now,
   }), /predates the ride start/);
+});
+
+test("passenger fee snapshot is written on the same transaction as verified ride completion", async () => {
+  const { pool, calls } = fakePool();
+  const snapshotter = {
+    createCompletedRideSnapshot: async (client: PoolClient, rideId: string) => {
+      await client.query(
+        "INSERT INTO ride_passenger_service_fee_snapshots (ride_id) VALUES ($1)",
+        [rideId],
+      );
+    },
+  } as unknown as PostgresPassengerServiceFeeRepository;
+
+  await new PostgresMeterEvidenceRepository(pool, snapshotter).completeRideWithMeterEvidence({
+    rideId: "ride-1",
+    authenticatedDriverId: "driver-1",
+    reading,
+    verifier,
+    now,
+  });
+
+  const snapshotIndex = calls.findIndex((call) => call.sql.includes("INSERT INTO ride_passenger_service_fee_snapshots"));
+  const commitIndex = calls.findIndex((call) => call.sql === "COMMIT");
+  assert.ok(snapshotIndex > calls.findIndex((call) => call.sql.startsWith("UPDATE rides SET status = 'completed'")));
+  assert.ok(snapshotIndex < calls.findIndex((call) => call.sql.includes("INSERT INTO ride_events")));
+  assert.ok(snapshotIndex < commitIndex);
 });
 
 test("manual fare amount and future meter timestamp are rejected", async () => {

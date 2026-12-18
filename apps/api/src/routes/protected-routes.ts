@@ -19,6 +19,8 @@ import { PostgresDriverOnboardingRepository, type DriverDocumentType } from "../
 import type { PrivateDocumentStorageProvider } from "../identity/private-document-storage.js";
 import { PostgresDealerWalletRepository } from "../wallet/postgres-dealer-wallet-repository.js";
 import { PostgresRideLifecycleRepository } from "../rides/postgres-ride-lifecycle-repository.js";
+import { PostgresPassengerServiceFeeRepository } from "../fees/postgres-passenger-service-fee-repository.js";
+import { calculatePassengerServiceFee } from "../fees/passenger-service-fee.js";
 
 export interface ProtectedRouteDependencies {
   auth: PostgresAuthRepository;
@@ -36,6 +38,7 @@ export interface ProtectedRouteDependencies {
   documentStorage?: PrivateDocumentStorageProvider;
   dealerWallet: PostgresDealerWalletRepository;
   rideLifecycle: PostgresRideLifecycleRepository;
+  passengerServiceFee?: PostgresPassengerServiceFeeRepository;
 }
 
 type AuthenticatedRequestUser = Awaited<ReturnType<PostgresAuthRepository["authenticateAccessToken"]>>;
@@ -118,6 +121,13 @@ const tariffDraftSchema = z.object({
   perKilometerMinor: z.number().int().safe().nonnegative(),
   perMinuteMinor: z.number().int().safe().nonnegative(),
   minimumFareMinor: z.number().int().safe().nonnegative(),
+}).strict();
+
+const passengerServiceFeeUpdateSchema = z.object({
+  enabled: z.boolean(),
+  amountMinor: z.number().int().safe().positive(),
+  vatRateBps: z.number().int().min(0).max(10_000),
+  reason: z.string().trim().min(1).max(200),
 }).strict();
 
 const tariffEstimateSchema = z.object({
@@ -226,6 +236,51 @@ export async function registerProtectedRoutes(
       return reply.code(204).send();
     } catch {
       return reply.code(409).send({ error: "dealer_assignment_revoke_rejected" });
+    }
+  });
+
+  app.get("/v1/admin/passenger-service-fee", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "system_admin")) return reply.code(403).send({ error: "forbidden" });
+    if (!dependencies.passengerServiceFee) {
+      return reply.code(503).send({ error: "passenger_service_fee_unavailable" });
+    }
+    try {
+      const settings = await dependencies.passengerServiceFee.getSettings();
+      return {
+        settings,
+        preview: calculatePassengerServiceFee(settings),
+      };
+    } catch {
+      return reply.code(503).send({ error: "passenger_service_fee_unavailable" });
+    }
+  });
+
+  app.patch("/v1/admin/passenger-service-fee", async (request, reply) => {
+    const user = await authenticate(request, reply, dependencies.auth);
+    if (!user) return;
+    if (!hasRole(user, "system_admin")) return reply.code(403).send({ error: "forbidden" });
+    if (!dependencies.passengerServiceFee) {
+      return reply.code(503).send({ error: "passenger_service_fee_unavailable" });
+    }
+    const parsed = passengerServiceFeeUpdateSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_request" });
+    try {
+      const settings = await dependencies.passengerServiceFee.updateSettings({
+        ...parsed.data,
+        actorUserId: user.userId,
+        now: new Date(),
+      });
+      return {
+        settings,
+        preview: calculatePassengerServiceFee(settings),
+      };
+    } catch (error) {
+      if (error instanceof TypeError) {
+        return reply.code(400).send({ error: "invalid_passenger_service_fee_settings" });
+      }
+      return reply.code(409).send({ error: "passenger_service_fee_update_rejected" });
     }
   });
 

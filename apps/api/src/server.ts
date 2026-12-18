@@ -14,6 +14,7 @@ import { PostgresRideMessagingRepository } from "./messaging/postgres-ride-messa
 import { PostgresDriverOnboardingRepository } from "./identity/driver-onboarding.js";
 import { PostgresDealerWalletRepository } from "./wallet/postgres-dealer-wallet-repository.js";
 import { PostgresRideLifecycleRepository } from "./rides/postgres-ride-lifecycle-repository.js";
+import { PostgresPassengerServiceFeeRepository } from "./fees/postgres-passenger-service-fee-repository.js";
 
 const config = loadConfig();
 const pool = config.DATABASE_URL
@@ -36,6 +37,7 @@ const protectedRoutes = pool && authRepository
       driverOnboarding: new PostgresDriverOnboardingRepository(pool),
       dealerWallet: new PostgresDealerWalletRepository(pool),
       rideLifecycle: new PostgresRideLifecycleRepository(pool),
+      passengerServiceFee: new PostgresPassengerServiceFeeRepository(pool),
     }
   : undefined;
 
