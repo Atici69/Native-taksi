@@ -758,7 +758,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.close),
+              child: Text(l10n.cancel),
             ),
           ],
         ),
