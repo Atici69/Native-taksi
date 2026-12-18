@@ -138,6 +138,41 @@ test("passenger fee snapshot is written on the same transaction as verified ride
   assert.ok(snapshotIndex < commitIndex);
 });
 
+test("driver service fee is settled on the same transaction as verified meter completion", async () => {
+  const { pool, calls } = fakePool();
+  const settlement = {
+    createCompletedRideFeeAndPostLedger: async (_client: PoolClient, input: {
+      rideId: string;
+      driverId: string;
+      meterFareMinor: number;
+    }) => {
+      calls.push({
+        sql: "driver-service-fee-settlement",
+        params: [input.rideId, input.driverId, input.meterFareMinor],
+      });
+    },
+  };
+
+  await new PostgresMeterEvidenceRepository(
+    pool,
+    undefined,
+    settlement as unknown as import("../fees/postgres-driver-service-fee-repository.js").PostgresDriverServiceFeeRepository,
+  ).completeRideWithMeterEvidence({
+    rideId: "ride-1",
+    authenticatedDriverId: "driver-1",
+    reading,
+    verifier,
+    now,
+  });
+
+  const settlementIndex = calls.findIndex((call) => call.sql === "driver-service-fee-settlement");
+  const commitIndex = calls.findIndex((call) => call.sql === "COMMIT");
+  assert.ok(settlementIndex > calls.findIndex((call) => call.sql.startsWith("UPDATE rides SET status = 'completed'")));
+  assert.ok(settlementIndex < calls.findIndex((call) => call.sql.includes("INSERT INTO ride_events")));
+  assert.ok(settlementIndex < commitIndex);
+  assert.deepEqual(calls[settlementIndex].params, ["ride-1", "driver-1", reading.amountMinor]);
+});
+
 test("manual fare amount and future meter timestamp are rejected", async () => {
   const { pool } = fakePool();
   await assert.rejects(new PostgresMeterEvidenceRepository(pool).completeRideWithMeterEvidence({
