@@ -47,6 +47,18 @@ const notificationTimer = notificationRepository
     }, 2_000)
   : undefined;
 
+const locationRepository = protectedRoutes?.locations;
+let locationCleanupRunning = false;
+const locationCleanupTimer = locationRepository
+  ? setInterval(() => {
+      if (locationCleanupRunning) return;
+      locationCleanupRunning = true;
+      void locationRepository.removeExpiredLocations(new Date())
+        .catch((error: unknown) => app.log.error({ error }, "TAG Taksi expired location cleanup failed"))
+        .finally(() => { locationCleanupRunning = false; });
+    }, 30_000)
+  : undefined;
+
 const dispatchRepository = protectedRoutes?.rideDispatch;
 let dispatchCycleRunning = false;
 const dispatchTimer = dispatchRepository
@@ -70,6 +82,7 @@ try {
 async function shutdown(signal: string): Promise<void> {
   if (dispatchTimer) clearInterval(dispatchTimer);
   if (notificationTimer) clearInterval(notificationTimer);
+  if (locationCleanupTimer) clearInterval(locationCleanupTimer);
   app.log.info({ signal }, "Shutting down TAG Taksi API");
   await app.close();
   await pool?.end();
