@@ -137,7 +137,9 @@ export class PostgresAuthRepository {
       );
       const row = challengeResult.rows[0];
       if (!row) {
-        await client.query("ROLLBACK");
+        // Preserve the phone/IP rate-limit counters even when the challenge ID
+        // does not exist; rolling back here would let invalid IDs bypass limits.
+        await client.query("COMMIT");
         return { status: "invalid" };
       }
 
@@ -302,4 +304,29 @@ export class PostgresAuthRepository {
       [tokenHash, now],
     );
   }
+  /**
+   * Removes expired OTP challenges and old rate-limit buckets.
+   * The one-day grace period keeps recent authentication diagnostics available
+   * while preventing these high-churn tables from growing indefinitely.
+   */
+  async cleanupExpiredOtpData(now: Date): Promise<{
+    challengesDeleted: number;
+    rateLimitBucketsDeleted: number;
+  }> {
+    if (!Number.isFinite(now.getTime())) throw new TypeError("Cleanup timestamp is invalid.");
+    const retentionCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const challenges = await this.pool.query(
+      "DELETE FROM auth_otp_challenges WHERE expires_at < $1",
+      [retentionCutoff],
+    );
+    const buckets = await this.pool.query(
+      "DELETE FROM auth_otp_rate_limits WHERE window_started_at < $1",
+      [retentionCutoff],
+    );
+    return {
+      challengesDeleted: challenges.rowCount ?? 0,
+      rateLimitBucketsDeleted: buckets.rowCount ?? 0,
+    };
+  }
+
 }

@@ -100,6 +100,8 @@ test("unknown challenge cannot create a user session", async () => {
     challengeId: "missing", phoneE164: "+905551112233", code: "123456", hmacSecret: secret, ipAddress: "203.0.113.8", now,
   });
   assert.deepEqual(result, { status: "invalid" });
+  assert.ok(calls.some((call) => call.sql === "COMMIT"));
+  assert.ok(!calls.some((call) => call.sql === "ROLLBACK"));
   assert.ok(!calls.some((call) => call.sql.includes("INSERT INTO user_sessions")));
 });
 
@@ -120,4 +122,17 @@ test("refresh and logout operations use token hashes", async () => {
   const revoke = calls.find((call) => call.sql.includes("UPDATE user_sessions SET revoked_at"));
   assert.ok(revoke);
   assert.notEqual(revoke.params?.[0], "opaque-token");
+});
+
+test("expired OTP challenges and old rate-limit buckets are cleaned after a grace period", async () => {
+  const { pool, calls } = fakePool();
+  const result = await new PostgresAuthRepository(pool).cleanupExpiredOtpData(now);
+  assert.deepEqual(result, { challengesDeleted: 1, rateLimitBucketsDeleted: 1 });
+  const challengeDelete = calls.find((call) => call.sql.includes("DELETE FROM auth_otp_challenges"));
+  const rateLimitDelete = calls.find((call) => call.sql.includes("DELETE FROM auth_otp_rate_limits"));
+  assert.ok(challengeDelete);
+  assert.ok(rateLimitDelete);
+  const expectedCutoff = now.getTime() - 24 * 60 * 60 * 1000;
+  assert.equal((challengeDelete.params?.[0] as Date).getTime(), expectedCutoff);
+  assert.equal((rateLimitDelete.params?.[0] as Date).getTime(), expectedCutoff);
 });
