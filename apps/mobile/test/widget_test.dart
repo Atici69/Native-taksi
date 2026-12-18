@@ -10,11 +10,17 @@ class FakeAuthGateway implements AuthGateway {
     this.authenticated = true,
     this.rideStatus = 'requested',
     this.feeEnabled = false,
+    this.userRoles = const ['passenger'],
   });
 
   final bool authenticated;
   final String rideStatus;
   final bool feeEnabled;
+  final List<String> userRoles;
+  bool passengerServiceFeeEnabled = false;
+  int passengerServiceFeeAmountMinor = 2000;
+  int passengerServiceFeeVatRateBps = 0;
+  String? lastFeeChangeReason;
   String? receivedCode;
   String? receivedChallenge;
   bool? lastOnline;
@@ -38,7 +44,10 @@ class FakeAuthGateway implements AuthGateway {
   Future<void> refreshSession() async {}
 
   @override
-  Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user'};
+  Future<Map<String, dynamic>> currentUser() async => {
+    'id': 'test-user',
+    'roles': userRoles,
+  };
 
   @override
   Future<String> requestOtp(String phoneE164, {required String language}) async =>
@@ -145,6 +154,47 @@ class FakeAuthGateway implements AuthGateway {
       'translationStatus': 'ready',
       'createdAt': DateTime.utc(2026, 12, 18),
     });
+  }
+
+  @override
+  Future<Map<String, dynamic>> passengerServiceFeeSettings() async => {
+    'settings': {
+      'enabled': passengerServiceFeeEnabled,
+      'amountMinor': passengerServiceFeeAmountMinor,
+      'vatRateBps': passengerServiceFeeVatRateBps,
+      'version': 1,
+      'updatedBy': null,
+      'updatedAt': DateTime.utc(2026, 12, 18).toIso8601String(),
+      'changeReason': 'initial_configuration',
+    },
+    'preview': {
+      'enabled': passengerServiceFeeEnabled,
+      'configVersion': 1,
+      'baseMinor': passengerServiceFeeEnabled ? passengerServiceFeeAmountMinor : 0,
+      'vatRateBps': passengerServiceFeeVatRateBps,
+      'vatMinor': passengerServiceFeeEnabled
+          ? passengerServiceFeeAmountMinor * passengerServiceFeeVatRateBps ~/ 10000
+          : 0,
+      'totalMinor': passengerServiceFeeEnabled
+          ? passengerServiceFeeAmountMinor +
+              passengerServiceFeeAmountMinor * passengerServiceFeeVatRateBps ~/ 10000
+          : 0,
+      'currency': 'TRY',
+    },
+  };
+
+  @override
+  Future<Map<String, dynamic>> updatePassengerServiceFeeSettings({
+    required bool enabled,
+    required int amountMinor,
+    required int vatRateBps,
+    required String reason,
+  }) async {
+    passengerServiceFeeEnabled = enabled;
+    passengerServiceFeeAmountMinor = amountMinor;
+    passengerServiceFeeVatRateBps = vatRateBps;
+    lastFeeChangeReason = reason;
+    return passengerServiceFeeSettings();
   }
 
   @override
@@ -366,6 +416,56 @@ void main() {
     expect(gateway.testMessages, hasLength(1));
     expect(gateway.testMessages.single['originalBody'], 'Merhaba, geliyorum.');
     expect(find.text('Merhaba, geliyorum.'), findsOneWidget);
+  });
+
+  testWidgets('system admin can change passenger service fee settings', (tester) async {
+    final gateway = FakeAuthGateway(userRoles: const ['system_admin']);
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    final adminButton = find.byTooltip('Yönetim');
+    expect(adminButton, findsOneWidget);
+    await tester.tap(adminButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yolcu hizmet bedeli ayarları'), findsOneWidget);
+    expect(find.textContaining('tahsilat henüz bu ekrana bağlı değildir'), findsOneWidget);
+
+    final feeSwitch = find.byType(Switch);
+    await tester.ensureVisible(feeSwitch);
+    await tester.pump();
+    await tester.tap(feeSwitch);
+    await tester.pump();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '25,00');
+    await tester.enterText(fields.at(1), '20');
+    await tester.enterText(fields.at(2), 'Yönetim onayı');
+
+    final saveButton = find.text('Ayarları kaydet');
+    await tester.ensureVisible(saveButton);
+    await tester.pump();
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+
+    expect(gateway.passengerServiceFeeEnabled, isTrue);
+    expect(gateway.passengerServiceFeeAmountMinor, 2500);
+    expect(gateway.passengerServiceFeeVatRateBps, 2000);
+    expect(gateway.lastFeeChangeReason, 'Yönetim onayı');
+    expect(find.text('Hizmet bedeli ayarları kaydedildi.'), findsOneWidget);
+  });
+
+  testWidgets('passenger does not see the system admin fee settings action', (tester) async {
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: FakeAuthGateway(userRoles: const ['passenger']),
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Yönetim'), findsNothing);
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {

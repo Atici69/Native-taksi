@@ -27,6 +27,13 @@ abstract interface class AuthGateway {
   Future<Map<String, dynamic>> getRide(String rideId);
   Future<List<Map<String, dynamic>>> rideMessages(String rideId);
   Future<void> sendRideMessage(String rideId, String body);
+  Future<Map<String, dynamic>> passengerServiceFeeSettings();
+  Future<Map<String, dynamic>> updatePassengerServiceFeeSettings({
+    required bool enabled,
+    required int amountMinor,
+    required int vatRateBps,
+    required String reason,
+  });
   Future<void> cancelRide(String rideId, {required String reason});
   Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> setLocationConsent(bool granted);
@@ -145,6 +152,24 @@ class TagApiAuthGateway implements AuthGateway {
   Future<void> sendRideMessage(String rideId, String body) async {
     await client.sendRideMessage(rideId, body);
   }
+
+  @override
+  Future<Map<String, dynamic>> passengerServiceFeeSettings() =>
+      client.passengerServiceFeeSettings();
+
+  @override
+  Future<Map<String, dynamic>> updatePassengerServiceFeeSettings({
+    required bool enabled,
+    required int amountMinor,
+    required int vatRateBps,
+    required String reason,
+  }) =>
+      client.updatePassengerServiceFeeSettings(
+        enabled: enabled,
+        amountMinor: amountMinor,
+        vatRateBps: vatRateBps,
+        reason: reason,
+      );
 
   @override
   Future<void> cancelRide(String rideId, {required String reason}) async {

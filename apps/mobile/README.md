@@ -109,3 +109,12 @@ flutter run
 - Backend'in etkin hizmet bedeli snapshot'ı varsa bedel, KDV tutarı ve hizmet bedeli toplamı ayrıca gösterilir.
 - Hizmet bedeli pasifse veya snapshot yoksa yolcu ekranında bu satırlar gösterilmez.
 - Bu ekran yalnızca sunucunun kayıtlarını gösterir; tahsilat yapmaz ve taksimetre tutarına hizmet bedeli eklemez.
+
+
+## Sistem yöneticisi hizmet bedeli kontrolü
+
+- `/v1/me` yanıtında `system_admin` rolü bulunan kullanıcıya yönetim simgesi gösterilir; yolcu/sürücü hesapları bu ekranı görmez.
+- Yönetim ekranı backend ayarını okur ve aktif/pasif, TL tutarı, KDV oranı ve zorunlu değişiklik nedeni alanlarını sunar.
+- Tutar kuruşa, KDV oranı basis point değerine kayan nokta kullanmadan çevrilir.
+- Sunucunun hesaplama önizlemesi ekranda gösterilir; kayıt backend audit kaydıyla yapılır.
+- Bu ekran ücret tahsil etmez. Kart/nakit/TAG Cüzdan tahsilatı ayrı ödeme entegrasyonu gerektirir.
