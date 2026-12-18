@@ -93,5 +93,21 @@
   "rideCancelledStatus": "Yolculuk iptal edildi.",
   "rideStatusFromServer": "Durum bilgisi sunucudan alınır.",
   "cancelRideRequest": "Çağrıyı iptal et",
-  "activeRideExists": "Devam eden bir yolculuğun var. Yeni çağrı oluşturmadan önce mevcut yolculuğu tamamla veya iptal et."
+  "activeRideExists": "Devam eden bir yolculuğun var. Yeni çağrı oluşturmadan önce mevcut yolculuğu tamamla veya iptal et.",
+  "chooseDestination": "Varış noktasını seç",
+  "mapProviderNotConfigured": "Harita sağlayıcısı yapılandırılmamış. HTTPS MAP_TILE_URL_TEMPLATE, MAP_USER_AGENT_PACKAGE ve sağlayıcıya ait MAP_ATTRIBUTION tanımlanmalıdır.",
+  "tapMapToChooseDestination": "Varış noktasını seçmek için haritaya dokun veya varış noktası olmadan devam et.",
+  "destination": "Varış noktası",
+  "continueWithoutDestination": "Varış noktası olmadan devam et",
+  "confirmDestination": "Varış noktasını onayla",
+  "passengerWalletSubtitle": "Bakiye, yükleme ve cüzdan hareketlerini görüntüle.",
+  "walletBalance": "TAG Cüzdan bakiyesi",
+  "walletTopUpUnavailable": "Bakiye yükleme, ödeme sağlayıcısı ve mutabakat bağlantısı tamamlanana kadar kullanıma kapalıdır.",
+  "walletMovements": "Son cüzdan hareketleri",
+  "noWalletMovements": "Henüz cüzdan hareketi yok.",
+  "walletTopUp": "Cüzdan yükleme",
+  "walletPayment": "Cüzdan ödemesi",
+  "walletMovement": "Cüzdan hareketi",
+  "walletLoadFailed": "TAG Cüzdan bilgileri alınamadı.",
+  "accountRoleUnavailable": "Bu hesap için etkin yolcu veya sürücü rolü bulunamadı. Destek ekibiyle iletişime geç."
 }

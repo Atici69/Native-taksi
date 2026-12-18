@@ -16,6 +16,8 @@ abstract interface class AuthGateway {
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
+    double? destinationLatitude,
+    double? destinationLongitude,
   });
   Future<List<Map<String, dynamic>>> listDriverVehicles();
   Future<List<Map<String, dynamic>>> driverOffers();
@@ -31,6 +33,8 @@ abstract interface class AuthGateway {
     required double longitude,
     required double accuracyMeters,
   });
+  Future<Map<String, dynamic>> passengerWallet();
+  Future<List<Map<String, dynamic>>> passengerWalletLedger({int limit = 20});
   Future<void> clearSession();
 }
 
@@ -75,10 +79,14 @@ class TagApiAuthGateway implements AuthGateway {
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
+    double? destinationLatitude,
+    double? destinationLongitude,
   }) =>
       client.requestRide(
         pickupLatitude: pickupLatitude,
         pickupLongitude: pickupLongitude,
+        destinationLatitude: destinationLatitude,
+        destinationLongitude: destinationLongitude,
       );
 
   @override
@@ -144,6 +152,24 @@ class TagApiAuthGateway implements AuthGateway {
       longitude: longitude,
       accuracyMeters: accuracyMeters,
     );
+  }
+
+  @override
+  Future<Map<String, dynamic>> passengerWallet() => client.passengerWallet();
+
+  @override
+  Future<List<Map<String, dynamic>>> passengerWalletLedger({int limit = 20}) async {
+    final response = await client.passengerWalletLedger(limit: limit);
+    final rawEntries = response['entries'];
+    if (rawEntries is! List) {
+      throw const FormatException('Passenger wallet response did not contain an entries list.');
+    }
+    return rawEntries.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Passenger wallet response contains an invalid entry.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
   }
 
   @override

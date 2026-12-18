@@ -2,10 +2,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'auth/auth_gate.dart';
 import 'data/tag_api_client.dart';
 import 'location/location_service.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'map/destination_picker.dart';
+
+String formatTryMinor(int amountMinor) {
+  final absolute = amountMinor.abs();
+  final lira = absolute ~/ 100;
+  final kurus = (absolute % 100).toString().padLeft(2, '0');
+  final sign = amountMinor < 0 ? '-' : '';
+  return '$sign$lira,$kurus ₺';
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -126,7 +136,12 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
+  DevicePosition? _driverCurrentPosition;
   bool _requestingTaxi = false;
+  bool _loadingWallet = false;
+  bool _loadingAccountRoles = true;
+  bool _canUsePassenger = false;
+  bool _canUseDriver = false;
   bool _loadingVehicles = false;
   List<Map<String, dynamic>> _driverVehicles = [];
   String? _selectedVehicleId;
@@ -138,6 +153,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     super.initState();
     _locationService = LocationService(widget.locationGateway ?? GeolocatorGateway());
     WidgetsBinding.instance.addObserver(this);
+    _loadAccountRoles();
   }
 
   @override
@@ -159,6 +175,20 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    if (_loadingAccountRoles) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (!_canUsePassenger && !_canUseDriver) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.appTitle)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(l10n.accountRoleUnavailable, textAlign: TextAlign.center),
+          ),
+        ),
+      );
+    }
     final title = _isDriver ? l10n.driverMode : l10n.passengerMode;
     return Scaffold(
       appBar: AppBar(
@@ -225,14 +255,16 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black54),
             ),
             const SizedBox(height: 20),
-            _ModeSwitcher(
-              mode: _mode,
-              onChanged: (mode) {
-                setState(() => _mode = mode);
-                if (mode == AppMode.driver) _loadDriverVehicles();
-              },
-            ),
-            const SizedBox(height: 18),
+            if (_canUsePassenger && _canUseDriver) ...[
+              _ModeSwitcher(
+                mode: _mode,
+                onChanged: (mode) {
+                  setState(() => _mode = mode);
+                  if (mode == AppMode.driver) _loadDriverVehicles();
+                },
+              ),
+              const SizedBox(height: 18),
+            ],
             if (_isDriver) ...[
               _DriverStatusCard(
                 online: _driverOnline,
@@ -263,7 +295,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
               ],
               const SizedBox(height: 16),
             ],
-            const _MapPlaceholder(),
+            _MapPlaceholder(
+              driverPosition: _isDriver ? _driverCurrentPosition : null,
+            ),
             const SizedBox(height: 16),
             if (!_isDriver)
               _ActionCard(
@@ -290,10 +324,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
             const SizedBox(height: 12),
             _ActionCard(
               icon: Icons.account_balance_wallet_outlined,
-              title: _isDriver ? l10n.wallet : l10n.payments,
-              subtitle: _isDriver ? l10n.walletSubtitle : l10n.paymentsSubtitle,
+              title: l10n.wallet,
+              subtitle: _isDriver ? l10n.walletSubtitle : l10n.passengerWalletSubtitle,
               action: l10n.open,
-              onTap: () => _showMessage(l10n.walletPending),
+              onTap: _openWallet,
             ),
           ],
         ),
@@ -310,6 +344,34 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         },
       ),
     );
+  }
+
+  Future<void> _loadAccountRoles() async {
+    try {
+      final profile = await widget.gateway.currentUser();
+      final rawRoles = profile['roles'];
+      final roles = rawRoles is List
+          ? rawRoles.map((role) => role.toString()).toSet()
+          : <String>{};
+      final passenger = roles.contains('passenger');
+      final driver = roles.contains('driver');
+      if (!mounted) return;
+      setState(() {
+        _canUsePassenger = passenger;
+        _canUseDriver = driver;
+        _mode = driver && !passenger ? AppMode.driver : AppMode.passenger;
+        _loadingAccountRoles = false;
+      });
+      if (driver && !passenger) _loadDriverVehicles();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _canUsePassenger = false;
+          _canUseDriver = false;
+          _loadingAccountRoles = false;
+        });
+      }
+    }
   }
 
   Future<void> _loadDriverVehicles() async {
@@ -382,7 +444,10 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           vehicleId: _selectedVehicleId,
         );
         if (!mounted) return;
-        setState(() => _driverOnline = true);
+        setState(() {
+          _driverOnline = true;
+          _driverCurrentPosition = position;
+        });
         _locationTimer?.cancel();
         _locationTimer = Timer.periodic(
           const Duration(seconds: 10),
@@ -507,6 +572,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
         longitude: position.longitude,
         accuracyMeters: position.accuracyMeters,
       );
+      if (mounted) setState(() => _driverCurrentPosition = position);
     } catch (_) {
       await _goOfflineForLocationFailure();
     } finally {
@@ -527,6 +593,7 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     if (mounted) {
       setState(() {
         _driverOnline = false;
+        _driverCurrentPosition = null;
         _driverOffers = [];
       });
       _showMessage(AppLocalizations.of(context)!.driverLocationLost);
@@ -622,9 +689,18 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     setState(() => _requestingTaxi = true);
     try {
       final position = await _locationService.getCurrentPosition();
+      if (!mounted) return;
+      final destination = await showDestinationPicker(
+        context: context,
+        pickupLatitude: position.latitude,
+        pickupLongitude: position.longitude,
+      );
+      if (destination == null || !mounted) return;
       final result = await widget.gateway.requestRide(
         pickupLatitude: position.latitude,
         pickupLongitude: position.longitude,
+        destinationLatitude: destination.destination?.latitude,
+        destinationLongitude: destination.destination?.longitude,
       );
       if (!mounted) return;
       final rideId = result['rideId']?.toString();
@@ -656,6 +732,89 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       _showMessage(l10n.rideRequestFailed);
     } finally {
       if (mounted) setState(() => _requestingTaxi = false);
+    }
+  }
+
+  Future<void> _openWallet() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_isDriver) {
+      _showMessage(l10n.walletPending);
+      return;
+    }
+    if (_loadingWallet) return;
+    setState(() => _loadingWallet = true);
+    try {
+      final wallet = await widget.gateway.passengerWallet();
+      final rawBalance = wallet['balanceMinor'];
+      final balanceMinor = rawBalance is num
+          ? rawBalance.toInt()
+          : int.tryParse(rawBalance?.toString() ?? '');
+      if (balanceMinor == null || balanceMinor < 0) {
+        throw const FormatException('Passenger wallet balance is invalid.');
+      }
+      final entries = await widget.gateway.passengerWalletLedger(limit: 5);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.wallet),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${l10n.walletBalance}: ${formatTryMinor(balanceMinor)}',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF142B45),
+                      ),
+                ),
+                const SizedBox(height: 12),
+                Text(l10n.walletTopUpUnavailable),
+                const SizedBox(height: 18),
+                Text(
+                  l10n.walletMovements,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                if (entries.isEmpty)
+                  Text(l10n.noWalletMovements)
+                else
+                  ...entries.map((entry) {
+                    final rawAmount = entry['amountMinor'];
+                    final amount = rawAmount is num
+                        ? rawAmount.toInt()
+                        : int.tryParse(rawAmount?.toString() ?? '') ?? 0;
+                    final credit = entry['direction'] == 'credit';
+                    final event = entry['eventType']?.toString();
+                    final label = event == 'wallet.top_up'
+                        ? l10n.walletTopUp
+                        : event == 'wallet.payment'
+                            ? l10n.walletPayment
+                            : l10n.walletMovement;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '$label · ${credit ? '+' : '−'}${formatTryMinor(amount)}',
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.cancel),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (mounted) _showMessage(l10n.walletLoadFailed);
+    } finally {
+      if (mounted) setState(() => _loadingWallet = false);
     }
   }
 
@@ -968,7 +1127,9 @@ class _PassengerRideStatusCard extends StatelessWidget {
 }
 
 class _MapPlaceholder extends StatefulWidget {
-  const _MapPlaceholder();
+  const _MapPlaceholder({this.driverPosition});
+
+  final DevicePosition? driverPosition;
 
   @override
   State<_MapPlaceholder> createState() => _MapPlaceholderState();
@@ -979,6 +1140,14 @@ class _MapPlaceholderState extends State<_MapPlaceholder> {
   DevicePosition? _position;
   bool _loading = false;
   String? _error;
+
+  @override
+  void didUpdateWidget(covariant _MapPlaceholder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.driverPosition != widget.driverPosition) {
+      _position = widget.driverPosition;
+    }
+  }
 
   Future<void> _locate() async {
     final l10n = AppLocalizations.of(context)!;
@@ -1039,6 +1208,12 @@ class _MapPlaceholderState extends State<_MapPlaceholder> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(Icons.map_outlined, size: 52, color: Color(0xFF8293A2)),
+          if (_position != null) ...[
+            const SizedBox(height: 12),
+            ConfiguredMapPreview(
+              center: LatLng(_position!.latitude, _position!.longitude),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
             l10n.mapPending,

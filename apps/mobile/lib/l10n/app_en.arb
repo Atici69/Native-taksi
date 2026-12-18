@@ -93,5 +93,21 @@
   "rideCancelledStatus": "Ride cancelled.",
   "rideStatusFromServer": "Status is retrieved from the server.",
   "cancelRideRequest": "Cancel request",
-  "activeRideExists": "You already have an active ride. Complete or cancel it before requesting another."
+  "activeRideExists": "You already have an active ride. Complete or cancel it before requesting another.",
+  "chooseDestination": "Choose destination",
+  "mapProviderNotConfigured": "Map provider is not configured. Set an HTTPS MAP_TILE_URL_TEMPLATE, MAP_USER_AGENT_PACKAGE and provider-specific MAP_ATTRIBUTION.",
+  "tapMapToChooseDestination": "Tap the map to choose a destination, or continue without one.",
+  "destination": "Destination",
+  "continueWithoutDestination": "Continue without destination",
+  "confirmDestination": "Confirm destination",
+  "passengerWalletSubtitle": "View your balance, top-ups and wallet activity.",
+  "walletBalance": "TAG Wallet balance",
+  "walletTopUpUnavailable": "Wallet top-ups remain unavailable until a payment provider and settlement reconciliation are connected.",
+  "walletMovements": "Recent wallet activity",
+  "noWalletMovements": "No wallet activity yet.",
+  "walletTopUp": "Wallet top-up",
+  "walletPayment": "Wallet payment",
+  "walletMovement": "Wallet activity",
+  "walletLoadFailed": "TAG Wallet information could not be loaded.",
+  "accountRoleUnavailable": "This account has no active passenger or driver role. Contact support."
 }

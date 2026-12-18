@@ -372,6 +372,16 @@ class TagApiClient {
   Future<Map<String, dynamic>> notifications({int limit = 30}) =>
       _request('GET', '/v1/notifications?limit=$limit');
 
+  Future<Map<String, dynamic>> passengerWallet() =>
+      _request('GET', '/v1/passenger/wallet');
+
+  Future<Map<String, dynamic>> passengerWalletLedger({int limit = 20}) {
+    if (limit < 1 || limit > 100) {
+      throw ArgumentError('Passenger wallet ledger limit is invalid.');
+    }
+    return _request('GET', '/v1/passenger/wallet/ledger?limit=$limit');
+  }
+
   Future<Map<String, dynamic>> driverWallet() =>
       _request('GET', '/v1/driver/wallet');
 

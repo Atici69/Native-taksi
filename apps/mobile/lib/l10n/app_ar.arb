@@ -93,5 +93,21 @@
   "rideCancelledStatus": "تم إلغاء الرحلة.",
   "rideStatusFromServer": "يتم جلب الحالة من الخادم.",
   "cancelRideRequest": "إلغاء الطلب",
-  "activeRideExists": "لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة أخرى."
+  "activeRideExists": "لديك رحلة نشطة بالفعل. أكملها أو ألغها قبل طلب رحلة أخرى.",
+  "chooseDestination": "اختر الوجهة",
+  "mapProviderNotConfigured": "لم يتم إعداد مزود الخرائط. يجب ضبط MAP_TILE_URL_TEMPLATE عبر HTTPS وMAP_USER_AGENT_PACKAGE وMAP_ATTRIBUTION الخاص بالمزود.",
+  "tapMapToChooseDestination": "اضغط على الخريطة لاختيار الوجهة، أو تابع دون تحديد وجهة.",
+  "destination": "الوجهة",
+  "continueWithoutDestination": "المتابعة دون وجهة",
+  "confirmDestination": "تأكيد الوجهة",
+  "passengerWalletSubtitle": "اعرض رصيدك وعمليات الشحن وحركات المحفظة.",
+  "walletBalance": "رصيد محفظة TAG",
+  "walletTopUpUnavailable": "سيظل شحن المحفظة غير متاح حتى ربط مزود الدفع وتسوية العمليات.",
+  "walletMovements": "أحدث حركات المحفظة",
+  "noWalletMovements": "لا توجد حركات في المحفظة بعد.",
+  "walletTopUp": "شحن المحفظة",
+  "walletPayment": "دفعة من المحفظة",
+  "walletMovement": "حركة المحفظة",
+  "walletLoadFailed": "تعذر تحميل معلومات محفظة TAG.",
+  "accountRoleUnavailable": "لا يوجد لهذا الحساب دور راكب أو سائق نشط. يرجى التواصل مع الدعم."
 }

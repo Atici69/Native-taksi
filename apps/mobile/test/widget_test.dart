@@ -6,9 +6,13 @@ import 'package:tag_taksi/location/location_service.dart';
 import 'package:tag_taksi/main.dart';
 
 class FakeAuthGateway implements AuthGateway {
-  FakeAuthGateway({this.authenticated = true});
+  FakeAuthGateway({
+    this.authenticated = true,
+    this.roles = const ['passenger', 'driver'],
+  });
 
   final bool authenticated;
+  final List<String> roles;
   String? receivedCode;
   String? receivedChallenge;
   bool? lastOnline;
@@ -32,7 +36,7 @@ class FakeAuthGateway implements AuthGateway {
   Future<void> refreshSession() async {}
 
   @override
-  Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user'};
+  Future<Map<String, dynamic>> currentUser() async => {'id': 'test-user', 'roles': roles};
 
   @override
   Future<String> requestOtp(String phoneE164, {required String language}) async =>
@@ -48,11 +52,22 @@ class FakeAuthGateway implements AuthGateway {
     receivedCode = code;
   }
 
+  double? lastDestinationLatitude;
+  double? lastDestinationLongitude;
+
   @override
   Future<Map<String, dynamic>> requestRide({
     required double pickupLatitude,
     required double pickupLongitude,
-  }) async => {'rideId': 'test-ride'};
+    double? destinationLatitude,
+    double? destinationLongitude,
+  }) async {
+    lastLatitude = pickupLatitude;
+    lastLongitude = pickupLongitude;
+    lastDestinationLatitude = destinationLatitude;
+    lastDestinationLongitude = destinationLongitude;
+    return {'rideId': 'test-ride'};
+  }
 
   @override
   Future<List<Map<String, dynamic>>> listDriverVehicles() async => [{
@@ -122,6 +137,24 @@ class FakeAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<Map<String, dynamic>> passengerWallet() async => {
+    'balanceMinor': 12345,
+    'currency': 'TRY',
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> passengerWalletLedger({int limit = 20}) async => [{
+    'entryId': 'entry-1',
+    'journalId': 'journal-1',
+    'eventType': 'wallet.top_up',
+    'externalReference': 'PAYMENT-1',
+    'direction': 'credit',
+    'amountMinor': 5000,
+    'currency': 'TRY',
+    'createdAt': '2026-12-18T10:00:00.000Z',
+  }].take(limit).toList();
+
+  @override
   Future<void> clearSession() async {}
 }
 
@@ -159,6 +192,26 @@ void main() {
 
     expect(find.text('Sürücü modu'), findsOneWidget);
     // The driver-specific cards are below the viewport; the mode title verifies the role switch.
+  });
+
+  testWidgets('passenger-only account cannot switch into driver mode', (tester) async {
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: FakeAuthGateway(roles: const ['passenger']),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yolcu modu'), findsOneWidget);
+    expect(find.text('Sürücü'), findsNothing);
+  });
+
+  testWidgets('driver-only account opens in driver mode without passenger switch', (tester) async {
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: FakeAuthGateway(roles: const ['driver']),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sürücü modu'), findsOneWidget);
+    expect(find.text('Yolcu'), findsNothing);
   });
 
   testWidgets('switches application language to English', (tester) async {
@@ -213,7 +266,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Taksi çağır').last);
+    final callTaxiButton = find.text('Taksi çağır').last;
+    await tester.ensureVisible(callTaxiButton);
+    await tester.pumpAndSettle();
+    await tester.tap(callTaxiButton);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(AlertDialog), findsOneWidget);
@@ -222,7 +278,15 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
+    expect(find.text('Varış noktasını seç'), findsOneWidget);
+    expect(find.textContaining('Harita sağlayıcısı yapılandırılmamış'), findsOneWidget);
+    await tester.tap(find.text('Varış noktası olmadan devam et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
     expect(gateway.lastLatitude, 41.0);
+    expect(gateway.lastDestinationLatitude, isNull);
+    expect(gateway.lastDestinationLongitude, isNull);
     expect(gateway.lastLongitude, 29.0);
     expect(find.text('Yolculuk talebin sürücülere iletildi.'), findsOneWidget);
 
@@ -236,6 +300,27 @@ void main() {
     expect(gateway.cancelledRideId, 'test-ride');
     expect(gateway.cancellationReason, 'passenger_cancelled');
     expect(find.text('Yolculuk iptal edildi.'), findsOneWidget);
+  });
+
+  testWidgets('passenger TAG Wallet shows server balance and recent activity', (tester) async {
+    await tester.pumpWidget(TagTaksiApp(authGateway: FakeAuthGateway()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListView), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    final openWallet = find.text('Aç').last;
+    await tester.ensureVisible(openWallet);
+    await tester.pumpAndSettle();
+    await tester.tap(openWallet);
+    await tester.pumpAndSettle();
+
+    expect(find.text('TAG Cüzdanım'), findsNWidgets(2));
+    expect(find.text('TAG Cüzdan bakiyesi: 123,45 ₺'), findsOneWidget);
+    expect(find.textContaining('ödeme sağlayıcısı'), findsOneWidget);
+    expect(find.text('Cüzdan yükleme · +50,00 ₺'), findsOneWidget);
+    await tester.tap(find.text('Vazgeç'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('requires phone verification before opening the app', (tester) async {

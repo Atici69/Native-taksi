@@ -60,6 +60,32 @@ void main() {
     client.close();
   });
 
+  test('ride request sends optional destination coordinates separately from pickup', () async {
+    http.Request? captured;
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response(jsonEncode({'rideId': 'ride-with-destination'}), 201);
+      }),
+    );
+
+    await client.requestRide(
+      pickupLatitude: 41.0,
+      pickupLongitude: 29.0,
+      destinationLatitude: 41.1,
+      destinationLongitude: 29.1,
+      idempotencyKey: 'ride-destination-001',
+    );
+
+    final body = jsonDecode(captured!.body) as Map<String, dynamic>;
+    expect(body['pickup'], {'latitude': 41.0, 'longitude': 29.0});
+    expect(body['destination'], {'latitude': 41.1, 'longitude': 29.1});
+    expect(captured!.headers['idempotency-key'], 'ride-destination-001');
+    client.close();
+  });
+
   test('OTP request returns the server challenge ID and selected language', () async {
     http.Request? captured;
     final client = TagApiClient(
@@ -145,6 +171,53 @@ void main() {
     await client.logout();
     expect(store.cleared, isTrue);
     expect(callCount, 2);
+    client.close();
+  });
+
+  test('passenger wallet balance and ledger use authenticated passenger endpoints', () async {
+    final requests = <http.Request>[];
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async {
+        requests.add(request);
+        if (request.url.path == '/v1/passenger/wallet') {
+          return http.Response(jsonEncode({'balanceMinor': 12345, 'currency': 'TRY'}), 200);
+        }
+        return http.Response(jsonEncode({
+          'entries': [{
+            'entryId': 'entry-1',
+            'journalId': 'journal-1',
+            'eventType': 'wallet.top_up',
+            'externalReference': 'PAYMENT-1',
+            'direction': 'credit',
+            'amountMinor': 5000,
+            'currency': 'TRY',
+            'createdAt': '2026-12-18T10:00:00.000Z',
+          }],
+        }), 200);
+      }),
+    );
+
+    final wallet = await client.passengerWallet();
+    final ledger = await client.passengerWalletLedger(limit: 5);
+
+    expect(wallet['balanceMinor'], 12345);
+    expect(ledger['entries'], isA<List<dynamic>>());
+    expect(requests[0].url.path, '/v1/passenger/wallet');
+    expect(requests[1].url.path, '/v1/passenger/wallet/ledger');
+    expect(requests[1].url.queryParameters['limit'], '5');
+    expect(requests.every((request) => request.headers['authorization'] == 'Bearer access-token'), isTrue);
+    client.close();
+  });
+
+  test('passenger wallet ledger rejects invalid limits before network access', () {
+    final client = TagApiClient(
+      baseUrl: 'https://api.tagtaksi.example',
+      tokenStore: FakeTokenStore(),
+      client: MockClient((request) async => http.Response('{}', 200)),
+    );
+    expect(() => client.passengerWalletLedger(limit: 0), throwsArgumentError);
     client.close();
   });
 
