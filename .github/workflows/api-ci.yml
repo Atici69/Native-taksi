@@ -22,6 +22,22 @@ jobs:
   api:
     name: API typecheck, build and tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: tag_taksi
+          POSTGRES_USER: tag_taksi
+          POSTGRES_PASSWORD: local-development-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tag_taksi -d tag_taksi"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://tag_taksi:local-development-only@127.0.0.1:5432/tag_taksi
     defaults:
       run:
         working-directory: apps/api
@@ -40,3 +56,7 @@ jobs:
         run: npm run build
       - name: Tests
         run: npm test
+      - name: Apply PostgreSQL and PostGIS migrations
+        run: npm run migrate
+      - name: Verify migration idempotence
+        run: npm run migrate
