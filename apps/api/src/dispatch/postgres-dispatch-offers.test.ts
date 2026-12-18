@@ -45,6 +45,7 @@ test("dispatch creates offers and in-app/push notifications for eligible drivers
   assert.equal(count, 2);
   assert.ok(calls.some((sql) => sql.includes("driver_location_consents")));
   assert.ok(calls.some((sql) => sql.includes("wallet_account_balances")));
+  assert.ok(calls.some((sql) => sql.includes("FOR UPDATE OF dp SKIP LOCKED")));
   assert.equal(calls.filter((sql) => sql.includes("INSERT INTO notification_outbox")).length, 4);
   assert.ok(calls.includes("COMMIT"));
 });
