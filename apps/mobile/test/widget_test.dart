@@ -13,14 +13,14 @@ void main() {
     await tester.tap(find.text('Sürücü'));
     await tester.pumpAndSettle();
 
-    // Assert the mode heading before scrolling it out of the viewport.
+    // The heading and driver availability card are near the top of the list.
     expect(find.text('Sürücü modu'), findsOneWidget);
+    expect(find.text('Çevrim dışı'), findsOneWidget);
 
     await tester.drag(find.byType(ListView), const Offset(0, -500));
     await tester.pumpAndSettle();
 
     expect(find.text('Gelen yolculuklar'), findsOneWidget);
-    expect(find.text('Çevrim dışı'), findsOneWidget);
   });
 
   testWidgets('switches application language to English', (tester) async {
