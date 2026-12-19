@@ -160,3 +160,12 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - İncelenen diğer CI örneklerinde PR #21, #22, #27, #47 ve #65 için başarılı sonuçlar; PR #1, #17 ve #20 için başarısız sonuçlar görüldü. Bu liste tüm PR'ların nihai CI envanteri değildir; her head commit için ayrı kontrol sürdürülecek.
 - PR #19 için taranan commit bazlı pull_request workflow listesinde sonuç bulunmadı; bu, testlerin geçtiği anlamına gelmez.
 - PR #67 ve #68 açık taslaktır; henüz CI tamamlanmadığı için düzeltmeler doğrulanmış sayılmaz.
+
+
+### PR bağımlılık ağacı bulgusu — 19 Aralık 2026
+
+- Açık PR listesinde 67 kayıt var; 50 farklı hedef branch kullanılıyor. Yalnızca dört PR doğrudan `main` hedefli: #1, #63, #64 ve #66.
+- PR'ların çoğu zincir halinde birbirlerinin branch'lerini hedefliyor. Bu nedenle PR'ları numara sırasına göre değil, bağımlılık ağacının kökünden başlayarak değerlendirmek gerekiyor.
+- Açık PR listesinde hedef olarak kullanılan ancak kendisi açık bir PR head branch'i olmayan iki dal görüldü: `feature/driver-service-fee-settlement` ve `feature/mobile-api-client`. Bu dalların mevcut/merge edilmiş/eski durumları ayrıca doğrulanmalı; bunlara dayanan PR'lar otomatik olarak birleştirilebilir sayılmaz.
+- PR #67 düzeltmesi için API CI tamamlandı ve başarılı: typecheck, build ve tests geçti. PR açık taslak durumunda.
+- PR #68'in ilk CI çalışması, sürücü kartının görünür alanda olmaması nedeniyle başarısız oldu. Teste liste kaydırma adımı eklendi; ikinci CI çalışması devam ediyor. Sonuç gelmeden başarılı sayılmayacak.
