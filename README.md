@@ -191,3 +191,12 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Düzeltme `fix/mobile-gps-widget-test-expectations` dalına commit edildi: `4576dda8b7c337ce576d6666ec86e5f5b27c4053`. Test artık sürücü başlığını kaydırmadan önce doğruluyor, sonra aşağıdaki sürücü kartı metinlerini kontrol etmek için listeyi kaydırıyor.
 - Yeni commit için Actions sonucu henüz görünmedi; CI beklemede/doğrulanmadı. Bu nedenle PR #68 tamamlandı sayılmaz.
 - PR #68'in tabanı PR #17'nin `feature/mobile-gps` dalıdır. PR #17'nin kendi Mobile CI'si de başarısız olduğundan #68'in yeşil olması tek başına bu bağımlılık zincirini tamamlamaz.
+
+
+### API CI kök nedenleri — PR #1 / #20 — 19 Aralık 2026
+
+- PR #20 head `9244390c6054f12bd962d69a56a2b4588b72f5a4`, API CI run #93'te typecheck aşamasında başarısız oldu. Hata: `authorization.test.ts` içinde `resourceOwnerId: undefined` alanı `exactOptionalPropertyTypes` ile uyumsuz.
+- PR #67 aynı test girdisini düzelten child PR'dır; head `be972616d67b5d17bee60f7bcd758ffe82c0c7ab` için API CI başarılı (typecheck/build/tests). PR #20'nin kendisi hâlâ başarısız head commit taşır; #67'nin başarılı olması #20'yi otomatik olarak yeşile çevirmez. Merge yapılmadı.
+- PR #1 head `23acf586740f5ede9fe2e148003a63ec5531dcbd`, API CI run #543'te typecheck aşamasında başarısız oldu. Hata: `apps/api/src/dispatch/postgres-dispatch-offers.test.ts` dosyası aynı branch'te bulunmayan `./postgres-ride-acceptance.js` modülünü import ediyor.
+- PR #64 bu yetim test dosyasını `main`den kaldırıyor. Patch incelendi; testlerin PR #23'te gerekli implementasyonla birlikte korunduğu PR açıklamasında belirtiliyor. PR #64 head için CI run bulunmadığından düzeltme henüz doğrulanmış değil.
+- Öncelik kararı: #67 başarılı test düzeltmesi olarak korunur; #64 CI doğrulaması beklenir; #20 ve #1 bağımlılıkları çözülmeden merge adayı sayılmaz.
