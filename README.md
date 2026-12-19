@@ -182,3 +182,12 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #64 head CI'si için doğrulanmış sonuç henüz kayıtlı değildir.
 - Bir sonraki teknik öncelik: açık PR'ların tamamında head/base/merge-base/CI/test kapsamı envanterini tamamlamak; ardından kök bağımlılık PR'larından başlayarak başarısız CI'ları düzeltmek. Gerçek taksimetre sağlayıcısı, gerçek SMS ve FCM/APNs cihaz teslimatı harici doğrulama blokajları olarak kalır.
 - Bu kayıtta merge, deploy, gerçek tahsilat veya finansal işlem yapılmamıştır.
+
+
+### CI hata incelemesi — PR #68 — 19 Aralık 2026
+
+- PR #68 head commit `fa33facc17a20bdfa16c07d1efbbf10e0d7cdd15` için Mobile CI run #581 başarısızdı.
+- Hata uygulama kodunda değil, widget test sıralamasındaydı: test sürücü moduna geçtikten sonra listeyi kaydırıyor, ardından ekranın üst kısmından kaybolmuş olan `Sürücü modu` başlığını arıyordu.
+- Düzeltme `fix/mobile-gps-widget-test-expectations` dalına commit edildi: `4576dda8b7c337ce576d6666ec86e5f5b27c4053`. Test artık sürücü başlığını kaydırmadan önce doğruluyor, sonra aşağıdaki sürücü kartı metinlerini kontrol etmek için listeyi kaydırıyor.
+- Yeni commit için Actions sonucu henüz görünmedi; CI beklemede/doğrulanmadı. Bu nedenle PR #68 tamamlandı sayılmaz.
+- PR #68'in tabanı PR #17'nin `feature/mobile-gps` dalıdır. PR #17'nin kendi Mobile CI'si de başarısız olduğundan #68'in yeşil olması tek başına bu bağımlılık zincirini tamamlamaz.
