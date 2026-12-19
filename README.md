@@ -1,1 +1,150 @@
-# Native-taksi
+# TAG Taksi
+
+TAG Taksi; tek Flutter uygulamasında yolcu ve sürücü modlarını, gerçek API entegrasyonunu, doğrulanmış taksimetre ücret kanıtını ve denetlenebilir finansal kayıtları bir araya getiren bağımsız bir ulaşım platformudur.
+
+> Bu depo yalnızca TAG Taksi içindir. Hero Taksi ve diğer projelerden bağımsız tutulur.
+
+## Ana proje hedefi
+
+Ürünü fikir/prototip aşamasından; güvenli, test edilmiş, gerçek sağlayıcılarla doğrulanmış ve son kullanıcı kabulüne hazır bir sisteme taşımak.
+
+## Değişmez çalışma kuralları
+
+1. Yalnızca `Atici69/Native-taksi` deposunda çalışılır. Hero Taksi deposuna, API'sine, veritabanına veya yayınına dokunulmaz.
+2. `main` dalına doğrudan commit/push yapılmaz. Her geliştirme ayrı bir feature/docs branch üzerinde yürütülür.
+3. Pull request'ler açık ve taslak tutulur. Kullanıcının açık onayı olmadan merge yapılmaz.
+4. Kullanıcının açık onayı olmadan canlıya deploy/yayın yapılmaz.
+5. Gerçek para hareketi, gerçek tahsilat/iade veya finansal sağlayıcı üzerinde işlem başlatılmaz.
+6. Her değişiklik uygun testlerle doğrulanır. Çalıştırılmayan test başarılı kabul edilmez; başarısız test çözülmeden iş tamamlandı sayılmaz.
+7. Kodun yazılmış olması tek başına tamamlanma kanıtı değildir. CI, entegrasyon, gerçek sağlayıcı/cihaz doğrulaması ve kabul testleri ayrı ayrı kaydedilir.
+8. Finansal işlemler idempotent, atomik, çift taraflı kayıtlı, denetlenebilir ve mutabakat yapılabilir olmalıdır.
+9. Taksimetre ücreti yalnızca yetkili/uyumlu kaynaktan alınan doğrulanmış kanıta dayanır. Uygulama taksimetreyi taklit etmez ve nihai taksimetre ücretini kendisi hesaplamaz.
+10. Harici servis, cihaz, API anahtarı, hesap yetkisi veya hukuki/finansal karar gerektiğinde ilgili iş açıkça bloke edilir; sahte entegrasyonla tamamlanmış gösterilmez.
+
+## Ana yol haritası ve tamamlanma kapıları
+
+Aşamalar bağımlılık sırasına göre yürütülür. Bir aşamanın kabul ölçütleri sağlanmadan sonraki aşama tamamlandı ilan edilmez.
+
+### 1. Mevcut durum ve PR/branch denetimi
+- Açık PR'ların tamamının envanterini çıkar: başlık, kaynak/hedef branch, değişen dosyalar, commit, CI, test kapsamı ve risk.
+- Branch ayrışması, yinelenen işler, superseded PR'lar ve bağımlılık zincirlerini belirle.
+- Her PR için merge-base ve güncel hedef branch uyumunu değerlendir.
+- Başarısız/eksik CI kontrollerini ve güvenlik risklerini kaydet.
+- Çıktı: önceliklendirilmiş PR karar tablosu ve tek güvenilir geliştirme sırası.
+
+### 2. API ve veri altyapısı
+- API başlangıcı, konfigürasyon ve secret doğrulaması.
+- PostgreSQL/PostGIS bağlantısı, migration sırası ve migration idempotence.
+- Repository/transaction sınırları, hata yönetimi, loglama ve health/readiness uçları.
+- Temiz veritabanında kurulum, yedekleme ve geri yükleme senaryoları.
+
+### 3. Kimlik, oturum ve erişim
+- Yolcu/sürücü kayıt ve giriş akışları.
+- OTP, SMS sağlayıcı bağlantısı, HMAC secret yönetimi.
+- Access/refresh token yenileme ve oturum iptali.
+- Rol, bayi kapsamı ve sunucu tarafı yetkilendirme testleri.
+- Gerçek SMS gönderimi ayrıca doğrulanır.
+
+### 4. Sürücü ve araç onboarding
+- Sürücü başvurusu ve belge yükleme.
+- Özel belgelerin güvenli saklanması ve erişim sınırları.
+- Yönetici incelemesi, onay/red ve denetim izi.
+- Sadece onaylı sürücü ve araçların çağrı kabul edebilmesi.
+
+### 5. Yolculuk, dispatch ve durum makinesi
+- Yolcu çağrısı, uygun sürücü arama ve teklif iletimi.
+- Atomik sürücü kabulü; aynı çağrının iki sürücüye atanmasını engelleme.
+- Başlatma, devam, tamamlama, iptal ve hata durumları.
+- Idempotency, audit/event kayıtları ve yarış koşulu testleri.
+- Yeni çağrı kabulü için onaylı/online sürücü, geçerli konum ve gerekli bakiye koşulları.
+
+### 6. Harita, GPS ve mobil API entegrasyonu
+- Yolcu ve sürücü ekranlarının gerçek API ile bağlanması.
+- Konum izinleri, foreground/background GPS, TTL/lease ve canlı takip.
+- Harita sağlayıcısı, rota/konum doğruluğu ve pil tüketimi.
+- Gerçek Android/iOS cihazlarında izin ve arka plan testleri.
+
+### 7. Yetkili taksimetre entegrasyonu
+- Uygun ve yetkili taksimetre/mali cihaz sağlayıcısının seçimi.
+- Cihaz kaydı, sürücü/araç eşleştirmesi ve cihaz onay akışı.
+- İmzalı, zaman damgalı ve doğrulanabilir ücret kanıtı.
+- Sefer tamamlamanın doğrulanmış kanıta bağlanması.
+- Sağlayıcı entegrasyonu yoksa sistem fail-closed kalır; kontrol atlatılmaz.
+
+### 8. Finans, cüzdan ve tahsilat
+- Sürücü/bayi cüzdanları ve değiştirilemez çift taraflı ledger.
+- Atomik debit/credit, idempotency anahtarları, ters kayıt/iade.
+- Sürücü hizmet bedeli, KDV ve yolcu hizmet bedelini ayrı tutma.
+- Ekstre, raporlama ve mutabakat.
+- Sürücü hizmet bedeli için mevcut ürün kuralı: %10 + KDV; matrah ve tahsilat tetikleyicisi doğrulanmadan otomatik kesinti yapılmaz.
+- Yolcu hizmet bedeli yapılandırılabilir olmalı; hukuki/teknik uygunluk doğrulanmadan canlı tahsilat açılmaz.
+- Bakiye yetersizliği ve başarısız tahsilat senaryoları test edilir.
+
+### 9. Bildirim ve mesajlaşma
+- SMS, FCM ve iOS APNs bağlantıları.
+- Cihaz token yaşam döngüsü, outbox, retry ve teslimat kayıtları.
+- Yolcu/sürücü mesajlaşması ve gerekiyorsa çeviri servisleri.
+- Gerçek cihazda push teslimatı doğrulanır.
+
+### 10. Yönetim ve bayi panelleri
+- Rol bazlı yönetici ve bayi erişimi.
+- Sürücü, araç, belge, yolculuk ve kullanıcı yönetimi.
+- Cüzdan, tahsilat, komisyon, ücret ayarları ve mutabakat raporları.
+- Kampanya, destek/şikâyet, audit ve operasyon raporları.
+
+### 11. Mobil uygulama, güvenlik ve son kabul
+- Tek Flutter uygulamasında yolcu/sürücü modlarının tamamlanması.
+- Android debug/release ve iOS simulator/cihaz doğrulaması.
+- Güvenlik, KVKK, gizlilik, sözleşmeler ve veri saklama kontrolleri.
+- Performans/yük, eşzamanlılık, yedekleme ve geri kazanım testleri.
+- Yolcu ve sürücü için uçtan uca gerçek senaryolar.
+- Açık hata, risk, dış bağımlılık ve test sonuçlarını içeren son kabul dosyası.
+
+## İş durumu tanımları
+
+| Durum | Anlamı |
+|---|---|
+| Yapılmadı | Geliştirme başlamadı |
+| Geliştiriliyor | Kod üzerinde çalışma sürüyor |
+| Test bekliyor | Kod hazır, test/CI doğrulaması eksik |
+| Test başarısız | Testte hata bulundu; tamamlanmadı |
+| CI başarılı | İlgili otomatik kontroller geçti |
+| Entegrasyon doğrulandı | Bağımlı bileşenlerle birlikte çalıştığı doğrulandı |
+| Gerçek ortam doğrulandı | Gerçek sağlayıcı/cihaz üzerinde test edildi |
+| Son onay bekliyor | Teknik kabul tamamlandı; kullanıcı kararı gerekli |
+
+Her PR açıklamasında kapsam, bağımlılıklar, test komutları/sonuçları, CI bağlantısı ve gerçek dünya doğrulama sınırları belirtilir.
+
+## 19 Aralık 2026 başlangıç durum kaydı
+
+Bu bölüm anlık fotoğraftır; her denetimde tarih ve kanıtlarla güncellenmelidir.
+
+- Depoda daha önce 61 açık PR olduğu kaydedilmişti. Güncel sayı ve tüm PR durumları Aşama 1 envanterinde yeniden doğrulanacaktır.
+- `main` son doğrulanan commit: `6dfaca2172161ba8afb50f5658ad849b4d27355a`.
+- PR #65 (`fix/driver-service-fee-typecheck`) açık taslak; API typecheck/build/test ve PostgreSQL/PostGIS migration kontrolleri başarılı olarak raporlanmıştı. PR, `feature/driver-service-fee-settlement` tabanına dayanır; taban branch'in CI durumu ayrıca ele alınmalıdır.
+- PR #64 (`fix/remove-orphan-dispatch-test`) açık taslak; head commit için CI sonucu bu kayıt sırasında doğrulanmamıştı.
+- PR #63 (`docs/tag-taksi-master-roadmap`) açık taslak; README'ye önceki ana yol haritası ve kuralları eklemeyi amaçlar.
+- PR #56, önceki incelemede #57 tarafından superseded olarak işaretlenmişti; güncel diff/branch doğrulaması yapılmadan merge adayı sayılmaz.
+- FCM, APNs, SMS ve çeviri ile ilgili PR'larda CI başarısı gerçek servis veya cihaz teslimatını kanıtlamaz.
+- Gerçek taksimetre sağlayıcısı ve doğrulanmış üretim kanıtı kritik dış bağımlılıktır. Sağlayıcı doğrulanana kadar sefer tamamlamanın fail-closed davranışı korunur.
+- Önceki incelemede korumalı branch ayarları etkin görünmüyordu. Bu durum doğrudan `main` yazma izni olarak yorumlanmaz.
+
+## Çalışma ve raporlama ritmi
+
+1. Her oturumda önce bu README ve ana takip issue'si okunur; en son commit/PR/CI durumu yeniden doğrulanır.
+2. En yüksek öncelikli, bağımlılıkları hazır iş seçilir.
+3. Ayrı branch üzerinde küçük, incelemeye uygun değişiklik yapılır.
+4. İlgili testler çalıştırılır; sonuçlar PR açıklamasına ve takip kaydına yazılır.
+5. Başarısız veya çalıştırılamayan testler açıkça raporlanır.
+6. Her iş sonunda tamamlananlar, kalanlar, blokajlar ve sıradaki tek iş bildirilir.
+7. Oturum dışında kesintisiz çalışma varsayılmaz. Zamanlanmış/arka plan yürütme ayrıca kurulup doğrulanmadıkça yalnızca aktif çalışma oturumlarında ilerleme kaydedilir.
+
+## Son teslim ölçütü
+
+TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığında, test ve güvenlik kapıları geçtiğinde, finansal kayıtlar mutabık olduğunda ve açık riskler raporlandığında teknik olarak kabul aşamasına gelir. Son merge, canlı yayın ve ticari kullanıma geçiş kararı kullanıcıya aittir.
+
+## Takip kayıtları
+
+- Ana geliştirme ve kabul kontrol listesi: [Issue #62](https://github.com/Atici69/Native-taksi/issues/62)
+- Açık PR'lar: [Pull requests](https://github.com/Atici69/Native-taksi/pulls)
+- Otomatik testler: [GitHub Actions](https://github.com/Atici69/Native-taksi/actions)
