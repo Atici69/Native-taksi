@@ -23,7 +23,7 @@ test("dealer can top up only an assigned driver", () => {
   };
   assert.equal(isAuthorized({ ...base, resourceOwnerId: "driver-1" }), true);
   assert.equal(isAuthorized({ ...base, resourceOwnerId: "driver-2" }), false);
-  assert.equal(isAuthorized({ ...base, resourceOwnerId: undefined }), false);
+  assert.equal(isAuthorized(base), false);
 });
 
 test("finance and support permissions remain separated", () => {
