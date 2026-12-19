@@ -12,7 +12,7 @@ function fakeClient(options: { enabled?: boolean; fareMinor?: string; driverId?:
   const driverId = options.driverId ?? "driver-1";
   const client = {
     query: async (sql: string, values?: unknown[]) => {
-      calls.push({ sql, values });
+      calls.push(values === undefined ? { sql } : { sql, values });
       if (sql.includes("SELECT status::text, driver_user_id::text")) {
         return {
           rows: [{
@@ -185,8 +185,12 @@ test("posts balanced driver debit, platform revenue credit and VAT payable credi
   assert.ok(calls.some((call) => call.sql.includes("wallet.driver_service_fee")));
   const entries = calls.filter((call) => call.sql.includes("INSERT INTO wallet_entries"));
   assert.equal(entries.length, 2);
-  assert.deepEqual(entries[0].values, ["journal-1", "driver-wallet", 2214, "revenue-wallet", 1845]);
-  assert.deepEqual(entries[1].values, ["journal-1", "vat-wallet", 369]);
+  const feeEntry = entries[0];
+  const vatEntry = entries[1];
+  assert.ok(feeEntry);
+  assert.ok(vatEntry);
+  assert.deepEqual(feeEntry.values, ["journal-1", "driver-wallet", 2214, "revenue-wallet", 1845]);
+  assert.deepEqual(vatEntry.values, ["journal-1", "vat-wallet", 369]);
   assert.ok(calls.some((call) => call.sql.includes("driver_service_fee_posted")));
 });
 
