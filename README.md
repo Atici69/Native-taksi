@@ -169,3 +169,16 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Açık PR listesinde hedef olarak kullanılan ancak kendisi açık bir PR head branch'i olmayan iki dal görüldü: `feature/driver-service-fee-settlement` ve `feature/mobile-api-client`. Bu dalların mevcut/merge edilmiş/eski durumları ayrıca doğrulanmalı; bunlara dayanan PR'lar otomatik olarak birleştirilebilir sayılmaz.
 - PR #67 düzeltmesi için API CI tamamlandı ve başarılı: typecheck, build ve tests geçti. PR açık taslak durumunda.
 - PR #68'in ilk CI çalışması, sürücü kartının görünür alanda olmaması nedeniyle başarısız oldu. Teste liste kaydırma adımı eklendi; ikinci CI çalışması devam ediyor. Sonuç gelmeden başarılı sayılmayacak.
+
+
+### Devam eden denetim kaydı — 19 Aralık 2026, 15:25 (TR)
+
+- README ana planı `docs/tag-taksi-master-plan-2026-12-19` dalında tutuluyor; bu değişiklik PR #66 üzerinden incelenmek üzere açık/taslak kalır. `main` değiştirilmedi.
+- PR #66, 11 aşamalı ana tamamlama planını, kabul ölçütlerini, proje izolasyonunu, finansal güvenlik ilkelerini ve önceki denetim bulgularını içeriyor.
+- PR #63 de README yol haritası değişikliği içerdiği için #66 ile dokümantasyon çakışması riski vardır. İki PR da kullanıcı onayı olmadan birleştirilmeyecek; #66 kapsamlı güncel plan adayı olarak korunacaktır.
+- Güncel açık PR aramasında #68 (mobil test beklentisi düzeltmesi), #67 (API test girdisi düzeltmesi), #66 (ana plan dokümantasyonu), #65 (sürücü hizmet bedeli/meter fail-closed testi), #64 (yetim dispatch testinin kaldırılması) ve #63 (önceki roadmap) görünmektedir.
+- README'de kayıtlı son doğrulamaya göre PR #67'nin API CI'si başarılıdır. PR #68 için ilk CI başarısız olmuş ve test kaydırma adımıyla yeni deneme başlatılmıştır; yeni denemenin sonucu bu güncellemede bağımsız olarak doğrulanmadığından PR #68 başarılı kabul edilmemiştir.
+- PR #65'in başarılı API CI sonucu, kendi head commit'i için geçerlidir; taban branch'in ve tüm bağımlılık zincirinin doğrulandığı anlamına gelmez.
+- PR #64 head CI'si için doğrulanmış sonuç henüz kayıtlı değildir.
+- Bir sonraki teknik öncelik: açık PR'ların tamamında head/base/merge-base/CI/test kapsamı envanterini tamamlamak; ardından kök bağımlılık PR'larından başlayarak başarısız CI'ları düzeltmek. Gerçek taksimetre sağlayıcısı, gerçek SMS ve FCM/APNs cihaz teslimatı harici doğrulama blokajları olarak kalır.
+- Bu kayıtta merge, deploy, gerçek tahsilat veya finansal işlem yapılmamıştır.
