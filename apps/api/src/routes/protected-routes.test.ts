@@ -327,7 +327,7 @@ test("passenger cannot use dealer wallet top-up route", async () => {
   await app.close();
 })
 test("meter completion is fail-closed until an authorized provider verifier is configured", async () => {
-  const { app } = await createApp("driver");
+  const { app } = await createApp("driver", false);
   const response = await app.inject({
     method: "POST",
     url: "/v1/rides/11111111-1111-4111-8111-111111111111/meter-completion",
