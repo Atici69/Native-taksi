@@ -200,3 +200,11 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #1 head `23acf586740f5ede9fe2e148003a63ec5531dcbd`, API CI run #543'te typecheck aşamasında başarısız oldu. Hata: `apps/api/src/dispatch/postgres-dispatch-offers.test.ts` dosyası aynı branch'te bulunmayan `./postgres-ride-acceptance.js` modülünü import ediyor.
 - PR #64 bu yetim test dosyasını `main`den kaldırıyor. Patch incelendi; testlerin PR #23'te gerekli implementasyonla birlikte korunduğu PR açıklamasında belirtiliyor. PR #64 head için CI run bulunmadığından düzeltme henüz doğrulanmış değil.
 - Öncelik kararı: #67 başarılı test düzeltmesi olarak korunur; #64 CI doğrulaması beklenir; #20 ve #1 bağımlılıkları çözülmeden merge adayı sayılmaz.
+
+
+### Son kontrol — 19 Aralık 2026, 15:25 sonrası
+
+- PR #68 düzeltme commit'i `4576dda8b7c337ce576d6666ec86e5f5b27c4053` için Mobile CI run #582 başladı. Son kontrol anında Flutter kurulumu sürüyordu; test sonucu henüz yok.
+- PR #68 GitHub metadata'sında mergeable=true ve draft=true görünüyordu; bu yalnızca PR'ın teknik mergeability sinyalidir, CI başarısı veya kabul anlamına gelmez.
+- PR #66 README güncellemesinin son head commit'i `3b77844d75c7fd950c74dfaaf576d25356fb4fba`. GitHub metadata'sında mergeable=false ve draft=true görünüyor; neden netleşmeden merge adayı kabul edilmeyecek. main değişmedi.
+- Bu oturumda doğrulanan yeni teknik bulgular ve CI durumları Issue #62'ye de kaydedilmiştir.
