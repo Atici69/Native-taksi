@@ -149,7 +149,6 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Açık PR'lar: [Pull requests](https://github.com/Atici69/Native-taksi/pulls)
 - Otomatik testler: [GitHub Actions](https://github.com/Atici69/Native-taksi/actions)
 
-
 ## Denetim günlüğü — 19 Aralık 2026 (ilk tarama)
 
 - İlk tam açık PR listesinde 65 kayıt görüldü; iki test düzeltme PR'ı daha açıldıktan sonra açık PR sayısı 67'ye çıktı.
@@ -161,7 +160,6 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #19 için taranan commit bazlı pull_request workflow listesinde sonuç bulunmadı; bu, testlerin geçtiği anlamına gelmez.
 - PR #67 ve #68 açık taslaktır; henüz CI tamamlanmadığı için düzeltmeler doğrulanmış sayılmaz.
 
-
 ### PR bağımlılık ağacı bulgusu — 19 Aralık 2026
 
 - Açık PR listesinde 67 kayıt var; 50 farklı hedef branch kullanılıyor. Yalnızca dört PR doğrudan `main` hedefli: #1, #63, #64 ve #66.
@@ -169,7 +167,6 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Açık PR listesinde hedef olarak kullanılan ancak kendisi açık bir PR head branch'i olmayan iki dal görüldü: `feature/driver-service-fee-settlement` ve `feature/mobile-api-client`. Bu dalların mevcut/merge edilmiş/eski durumları ayrıca doğrulanmalı; bunlara dayanan PR'lar otomatik olarak birleştirilebilir sayılmaz.
 - PR #67 düzeltmesi için API CI tamamlandı ve başarılı: typecheck, build ve tests geçti. PR açık taslak durumunda.
 - PR #68'in ilk CI çalışması, sürücü kartının görünür alanda olmaması nedeniyle başarısız oldu. Teste liste kaydırma adımı eklendi; ikinci CI çalışması devam ediyor. Sonuç gelmeden başarılı sayılmayacak.
-
 
 ### Devam eden denetim kaydı — 19 Aralık 2026, 15:25 (TR)
 
@@ -183,7 +180,6 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Bir sonraki teknik öncelik: açık PR'ların tamamında head/base/merge-base/CI/test kapsamı envanterini tamamlamak; ardından kök bağımlılık PR'larından başlayarak başarısız CI'ları düzeltmek. Gerçek taksimetre sağlayıcısı, gerçek SMS ve FCM/APNs cihaz teslimatı harici doğrulama blokajları olarak kalır.
 - Bu kayıtta merge, deploy, gerçek tahsilat veya finansal işlem yapılmamıştır.
 
-
 ### CI hata incelemesi — PR #68 — 19 Aralık 2026
 
 - PR #68 head commit `fa33facc17a20bdfa16c07d1efbbf10e0d7cdd15` için Mobile CI run #581 başarısızdı.
@@ -191,7 +187,6 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Düzeltme `fix/mobile-gps-widget-test-expectations` dalına commit edildi: `4576dda8b7c337ce576d6666ec86e5f5b27c4053`. Test artık sürücü başlığını kaydırmadan önce doğruluyor, sonra aşağıdaki sürücü kartı metinlerini kontrol etmek için listeyi kaydırıyor.
 - Yeni commit için Actions sonucu henüz görünmedi; CI beklemede/doğrulanmadı. Bu nedenle PR #68 tamamlandı sayılmaz.
 - PR #68'in tabanı PR #17'nin `feature/mobile-gps` dalıdır. PR #17'nin kendi Mobile CI'si de başarısız olduğundan #68'in yeşil olması tek başına bu bağımlılık zincirini tamamlamaz.
-
 
 ### API CI kök nedenleri — PR #1 / #20 — 19 Aralık 2026
 
@@ -201,7 +196,6 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #64 bu yetim test dosyasını `main`den kaldırıyor. Patch incelendi; testlerin PR #23'te gerekli implementasyonla birlikte korunduğu PR açıklamasında belirtiliyor. PR #64 head için CI run bulunmadığından düzeltme henüz doğrulanmış değil.
 - Öncelik kararı: #67 başarılı test düzeltmesi olarak korunur; #64 CI doğrulaması beklenir; #20 ve #1 bağımlılıkları çözülmeden merge adayı sayılmaz.
 
-
 ### Son kontrol — 19 Aralık 2026, 15:25 sonrası
 
 - PR #68 düzeltme commit'i `4576dda8b7c337ce576d6666ec86e5f5b27c4053` için Mobile CI run #582 başladı. Son kontrol anında Flutter kurulumu sürüyordu; test sonucu henüz yok.
@@ -209,11 +203,12 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #66 README güncellemesinin son head commit'i `3b77844d75c7fd950c74dfaaf576d25356fb4fba`. GitHub metadata'sında mergeable=false ve draft=true görünüyor; neden netleşmeden merge adayı kabul edilmeyecek. main değişmedi.
 - Bu oturumda doğrulanan yeni teknik bulgular ve CI durumları Issue #62'ye de kaydedilmiştir.
 
-
 ### Mobil bağımlılık zinciri ve son test düzeltmesi — 19 Aralık 2026
 
 - PR #17'nin Mobile CI run #145 başarısızlığı incelendi. `flutter analyze` başarılı; widget testlerinde `Taksi çağır` ve `Request a taxi` metinleri kart başlığı ve buton eyleminde iki kez bulunduğu için testlerin `findsOneWidget` beklentisi yanlıştı. PR #68 bu beklentileri `findsNWidgets(2)` olarak düzeltiyor.
 - PR #68'in önceki run #582 başarısızlığı, `Çevrim dışı` sürücü durum kartı metninin testte liste kaydırıldıktan sonra aranmasından kaynaklandı. Son commit `3b5e7508ffc8fbdbc5381828b65e84e8a7d24f43` ile bu kontrol kaydırma öncesine taşındı.
-- Bu son commit için Mobile CI run #583 başlatıldı; son kayıt anında Flutter kurulumu sürüyordu. Sonuç bekleniyor; #68 yeşil kabul edilmedi.
-- PR #68, PR #17'nin `feature/mobile-gps` dalını taban alıyor. Dolayısıyla #68'in kendi CI başarısı, #17'nin bağımlılık tabanını otomatik olarak çözmez. PR #17'deki iki test beklentisi hatası #68 tarafından kapsanıyor; yine de zincirin tamamı ayrı ayrı doğrulanmalıdır.
-- PR #66 için GitHub mergeability sinyali son kontrolde false durumundan true durumuna döndü. PR hâlâ taslak ve main'e alınmadı.
+- Son commit için Mobile CI run #583'te statik analiz ve birim/widget testleri başarılı tamamlandı. Android debug APK derlemesi sürüyor; artifact yükleme henüz başlamadı. Dolayısıyla tüm workflow tamamlanmış veya PR #68 CI başarılı kabul edilmedi.
+- PR #68, PR #17'nin `feature/mobile-gps` dalını taban alıyor. PR #17'nin kendi run #145'inde aynı test beklentisi hataları vardı. PR #68 düzeltmeleri kendi branch'inde doğrulanıyor; PR #17'nin kendi head'ine aktarım/bağımlılık çözümü ayrıca planlanmalıdır.
+- PR #64'ün silmeyi önerdiği `postgres-dispatch-offers.test.ts` test dosyası PR #23'ün `feature/protected-api-routes` dalında aynı test kapsamıyla, gerekli `PostgresRideDispatchRepository` implementasyonuyla birlikte bulunduğu doğrulandı. Ancak PR #64 head commit'i `08a9705eb2ef8ad23f4794fb1d8ec631ebb252c5` için workflow run listesi boş ve commit status kontrolü de boş döndü; PR #64 hâlâ CI doğrulaması bekliyor.
+- PR #64, PR #1'in main tabanlı yetim-test hatasını hedefler. Silme işlemi tek başına dispatch işlevinin doğrulandığı anlamına gelmez; PR #23'ün implementasyon ve test zinciri de kendi CI/bağımlılıklarıyla doğrulanmalıdır.
+- Bu güncellemede `main`e commit, PR merge, canlı deploy veya finansal işlem yapılmadı.
