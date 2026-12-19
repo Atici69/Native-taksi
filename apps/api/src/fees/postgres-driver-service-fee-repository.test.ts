@@ -12,7 +12,7 @@ function fakeClient(options: { enabled?: boolean; fareMinor?: string; driverId?:
   const driverId = options.driverId ?? "driver-1";
   const client = {
     query: async (sql: string, values?: unknown[]) => {
-      calls.push({ sql, values });
+      calls.push(values === undefined ? { sql } : { sql, values });
       if (sql.includes("SELECT status::text, driver_user_id::text")) {
         return {
           rows: [{
