@@ -212,3 +212,13 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #64'ün silmeyi önerdiği `postgres-dispatch-offers.test.ts` test dosyası PR #23'ün `feature/protected-api-routes` dalında aynı test kapsamıyla, gerekli `PostgresRideDispatchRepository` implementasyonuyla birlikte bulunduğu doğrulandı. Ancak PR #64 head commit'i `08a9705eb2ef8ad23f4794fb1d8ec631ebb252c5` için workflow run listesi boş ve commit status kontrolü de boş döndü; PR #64 hâlâ CI doğrulaması bekliyor.
 - PR #64, PR #1'in main tabanlı yetim-test hatasını hedefler. Silme işlemi tek başına dispatch işlevinin doğrulandığı anlamına gelmez; PR #23'ün implementasyon ve test zinciri de kendi CI/bağımlılıklarıyla doğrulanmalıdır.
 - Bu güncellemede `main`e commit, PR merge, canlı deploy veya finansal işlem yapılmadı.
+
+
+### Mobil CI kabul kapısı — PR #68 — 19 Aralık 2026
+
+- Mobile CI run #583 (run ID `50487381405`), PR #68 head `3b5e7508ffc8fbdbc5381828b65e84e8a7d24f43` için tamamen başarılı tamamlandı.
+- Başarılı adımlar: Flutter kurulumu, Android/iOS native host proje üretimi, konum izin tanımları, bağımlılık kurulumu, statik analiz, unit/widget testleri, Android debug APK derlemesi ve artifact yüklemesi.
+- GitHub Actions artifact: `tag-taksi-debug-apk`, 78,173,438 byte; 2 Ocak 2027'ye kadar saklanıyor. Artifact, run #583 üzerinden indirilebilir.
+- Bu sonuç PR #68'in kendi head commit'ine ve PR #17'nin o anki base commit'i `ab6cf035fae26091144ad191fa8d3ce1172becf7` ile oluşan CI merge ref'ine aittir. Böylece mobil GPS tabanı + test düzeltmesi birlikte CI'da doğrulanmıştır; gerçek Android/iOS cihaz testi, release imzası ve mağaza yayını doğrulanmış değildir.
+- PR #68 açık/taslak kalır. Merge ve canlı yayın yapılmadı.
+- Sıradaki mobil iş: GPS ve API entegrasyonunun cihaz üzerinde gerçek izin/konum/arka plan davranışı ile doğrulanması; daha sonra release yapılandırması ve iOS simulator/cihaz kapısı.
