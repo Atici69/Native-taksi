@@ -7,14 +7,20 @@ void main() {
     await tester.pumpWidget(const TagTaksiApp());
 
     expect(find.text('Yolcu modu'), findsOneWidget);
-    expect(find.text('Taksi çağır'), findsOneWidget);
+    // The call-to-taxi label is intentionally shown as both card title and action.
+    expect(find.text('Taksi çağır'), findsNWidgets(2));
 
     await tester.tap(find.text('Sürücü'));
     await tester.pumpAndSettle();
 
+    // The heading and driver availability card are near the top of the list.
     expect(find.text('Sürücü modu'), findsOneWidget);
-    expect(find.text('Gelen yolculuklar'), findsOneWidget);
     expect(find.text('Çevrim dışı'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Gelen yolculuklar'), findsOneWidget);
   });
 
   testWidgets('switches application language to English', (tester) async {
@@ -26,7 +32,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Passenger mode'), findsOneWidget);
-    expect(find.text('Request a taxi'), findsOneWidget);
+    // The same call-to-taxi label appears in the card title and action.
+    expect(find.text('Request a taxi'), findsNWidgets(2));
   });
 
   testWidgets('Arabic locale uses right-to-left layout direction', (tester) async {
