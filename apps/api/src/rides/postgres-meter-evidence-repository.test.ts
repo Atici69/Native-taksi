@@ -170,7 +170,9 @@ test("driver service fee is settled on the same transaction as verified meter co
   assert.ok(settlementIndex > calls.findIndex((call) => call.sql.startsWith("UPDATE rides SET status = 'completed'")));
   assert.ok(settlementIndex < calls.findIndex((call) => call.sql.includes("INSERT INTO ride_events")));
   assert.ok(settlementIndex < commitIndex);
-  assert.deepEqual(calls[settlementIndex].params, ["ride-1", "driver-1", reading.amountMinor]);
+  const settlementCall = calls[settlementIndex];
+  assert.ok(settlementCall);
+  assert.deepEqual(settlementCall.params, ["ride-1", "driver-1", reading.amountMinor]);
 });
 
 test("manual fare amount and future meter timestamp are rejected", async () => {
