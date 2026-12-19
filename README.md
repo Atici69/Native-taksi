@@ -208,3 +208,12 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #68 GitHub metadata'sında mergeable=true ve draft=true görünüyordu; bu yalnızca PR'ın teknik mergeability sinyalidir, CI başarısı veya kabul anlamına gelmez.
 - PR #66 README güncellemesinin son head commit'i `3b77844d75c7fd950c74dfaaf576d25356fb4fba`. GitHub metadata'sında mergeable=false ve draft=true görünüyor; neden netleşmeden merge adayı kabul edilmeyecek. main değişmedi.
 - Bu oturumda doğrulanan yeni teknik bulgular ve CI durumları Issue #62'ye de kaydedilmiştir.
+
+
+### Mobil bağımlılık zinciri ve son test düzeltmesi — 19 Aralık 2026
+
+- PR #17'nin Mobile CI run #145 başarısızlığı incelendi. `flutter analyze` başarılı; widget testlerinde `Taksi çağır` ve `Request a taxi` metinleri kart başlığı ve buton eyleminde iki kez bulunduğu için testlerin `findsOneWidget` beklentisi yanlıştı. PR #68 bu beklentileri `findsNWidgets(2)` olarak düzeltiyor.
+- PR #68'in önceki run #582 başarısızlığı, `Çevrim dışı` sürücü durum kartı metninin testte liste kaydırıldıktan sonra aranmasından kaynaklandı. Son commit `3b5e7508ffc8fbdbc5381828b65e84e8a7d24f43` ile bu kontrol kaydırma öncesine taşındı.
+- Bu son commit için Mobile CI run #583 başlatıldı; son kayıt anında Flutter kurulumu sürüyordu. Sonuç bekleniyor; #68 yeşil kabul edilmedi.
+- PR #68, PR #17'nin `feature/mobile-gps` dalını taban alıyor. Dolayısıyla #68'in kendi CI başarısı, #17'nin bağımlılık tabanını otomatik olarak çözmez. PR #17'deki iki test beklentisi hatası #68 tarafından kapsanıyor; yine de zincirin tamamı ayrı ayrı doğrulanmalıdır.
+- PR #66 için GitHub mergeability sinyali son kontrolde false durumundan true durumuna döndü. PR hâlâ taslak ve main'e alınmadı.
