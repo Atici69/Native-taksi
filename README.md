@@ -148,3 +148,15 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - Ana geliştirme ve kabul kontrol listesi: [Issue #62](https://github.com/Atici69/Native-taksi/issues/62)
 - Açık PR'lar: [Pull requests](https://github.com/Atici69/Native-taksi/pulls)
 - Otomatik testler: [GitHub Actions](https://github.com/Atici69/Native-taksi/actions)
+
+
+## Denetim günlüğü — 19 Aralık 2026 (ilk tarama)
+
+- İlk tam açık PR listesinde 65 kayıt görüldü; iki test düzeltme PR'ı daha açıldıktan sonra açık PR sayısı 67'ye çıktı.
+- PR #66 bu ana planın README değişikliğidir. PR #63 de README üzerinde önceki bir yol haritası değişikliği içerir; iki dokümantasyon PR'ı aynı dosyaya dokunduğu için #66 güncel ve kapsamlı plan adayıdır. #63 henüz kapatılmadı veya birleştirilmedi.
+- PR #1 API CI typecheck hatası: `apps/api/src/dispatch/postgres-dispatch-offers.test.ts`, aynı dalda bulunmayan `./postgres-ride-acceptance.js` modülünü içe aktarıyor. PR #64 bu yetim test kopyasını main'den kaldırmayı öneriyor; ilgili dispatch implementasyonu ve test PR #23'te bulunuyor. PR #64 için CI henüz doğrulanmış değil.
+- PR #20 API CI hatası: `authorization.test.ts` içinde `exactOptionalPropertyTypes` açıkken `resourceOwnerId: undefined` verilmesi. Düzeltme PR #67'de ayrı branch ile sunuldu; CI çalışması başlatıldı.
+- PR #17 Mobile CI hatası: Türkçe `Taksi çağır` ve İngilizce `Request a taxi` metinleri kart başlığı ve butonda ikişer kez görünüyor; testler tek eşleşme bekliyordu. Beklentiyi mevcut UI davranışıyla uyumlu hale getiren PR #68 açıldı; CI çalışması başlatıldı.
+- İncelenen diğer CI örneklerinde PR #21, #22, #27, #47 ve #65 için başarılı sonuçlar; PR #1, #17 ve #20 için başarısız sonuçlar görüldü. Bu liste tüm PR'ların nihai CI envanteri değildir; her head commit için ayrı kontrol sürdürülecek.
+- PR #19 için taranan commit bazlı pull_request workflow listesinde sonuç bulunmadı; bu, testlerin geçtiği anlamına gelmez.
+- PR #67 ve #68 açık taslaktır; henüz CI tamamlanmadığı için düzeltmeler doğrulanmış sayılmaz.
