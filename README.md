@@ -233,3 +233,24 @@ TAG Taksi ancak tüm kritik akışlar gerçek entegrasyonlarla doğrulandığın
 - PR #23 ve #27'nin testleri başarılı olsa da iki büyük API dalı güncel tabanlarına doğrudan birleştirilmeye hazır değil. Bir sonraki entegrasyon işi, bu dört/beş ortak dosyada değişiklikleri karşılaştırıp ayrı bir entegrasyon dalında kontrollü biçimde çözmek ve yeniden CI çalıştırmaktır. Hiçbir branch force-push/rebase veya PR merge yapılmadı.
 - PR #64 için hâlâ workflow run yok ve commit status listesi boş; bu PR mergeable=true görünse de CI doğrulaması bulunmuyor. Testin PR #23'te korunduğu doğrulandı; PR #64'ü test kanıtı olmadan tamamlanmış sayma.
 - PR #66 ana plan PR'ı şu anda GitHub metadata'sında mergeable=true ve açık/taslak durumundadır. Yalnızca README değiştirir; merge edilmedi.
+
+
+### Açık PR envanteri ve entegrasyon riski — 19 Aralık 2026
+
+- Güncel GitHub açık PR envanteri yeniden çekildi: 67 açık PR, tamamı taslak.
+- İlk metadata taramasında 11 PR için `mergeable=false` göründü: #66, #48, #42, #29, #28, #27, #26, #24, #23, #20 ve #19. Bu sinyal tek başına kesin çatışma kanıtı değildir; karşılaştırma ve ortak taban dosyalarıyla birlikte değerlendirilir.
+- Branch karşılaştırmasında büyük ayrışmalar:
+  - #20: 5 commit önde / 39 geride; eski atomik kabul uygulaması olarak açıklamasında zaten superseded işaretli.
+  - #19: 44 önde / 1 geride.
+  - #23: 53 önde / 14 geride; 4 ortak dosyada değişiklik.
+  - #24: 17 önde / 22 geride.
+  - #26: 19 önde / 10 geride.
+  - #27: 42 önde / 8 geride; 5 ortak dosyada değişiklik.
+  - #28: 31 önde / 26 geride.
+  - #29: 29 önde / 20 geride.
+  - #42: 16 önde / 3 geride.
+  - #48: 13 önde / 19 geride.
+- #18, #11–#15 gibi bazı PR'larda compare sonucu diverged olsa da GitHub metadata mergeable=true döndü; bu nedenle yalnızca ahead/behind sayısına bakarak çatışma kararı verilmez. Dosya düzeyinde çakışma ve GitHub mergeability birlikte değerlendirilir.
+- #66'nın main ile compare sonucu 11 commit ahead / 0 behind ve yalnızca README değişikliği; PR metadata mergeability sinyali farklı zamanlarda true/false döndüğü için tekrar kontrol edilmeden kesin çatışma denmeyecek. #63 aynı README dosyasında eski/örtüşen alternatif dokümantasyon PR'ı olarak açık kalıyor.
+- Entegrasyon sırası: superseded #20 ayrı tutulur; önce düşük bağımlılıklı kök branch'ler ve temel API/finans doğrulaması, sonra #22→#23 ve #25→#26→#27→#28→#29 gibi zincirler dosya çakışmaları çözülerek ilerletilir. Büyük branch'lere otomatik force-push/rebase yapılmaz.
+- Bu envanter yalnızca açık PR metadata ve Git karşılaştırmasıdır; 67 PR'ın tüm kodları satır satır güvenlik incelemesinden geçmiş sayılmaz.
