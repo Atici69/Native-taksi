@@ -253,7 +253,9 @@ export class PostgresDriverServiceFeeRepository {
         "SELECT count(*)::text AS entry_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit'), 0)::text AS debit_total, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit'), 0)::text AS credit_total, count(*) FILTER (WHERE direction = 'debit' AND account_id = $2)::text AS driver_debit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $3)::text AS revenue_credit_count, count(*) FILTER (WHERE direction = 'credit' AND account_id = $4)::text AS vat_credit_count, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'debit' AND account_id = $2), 0)::text AS driver_debit_amount, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit' AND account_id = $3), 0)::text AS revenue_credit_amount, COALESCE(sum(amount_minor) FILTER (WHERE direction = 'credit' AND account_id = $4), 0)::text AS vat_credit_amount FROM wallet_entries WHERE journal_id = $1",
         [journalId, driverAccountId, revenueAccountId, vatAccountId],
       );
-      if (Number(entryCount.rows[0]?.entry_count ?? "0") === 0) {
+      const entrySummary = entryCount.rows[0];
+      if (!entrySummary) throw new Error("Driver service fee journal entries could not be inspected.");
+      if (Number(entrySummary.entry_count) === 0) {
         await client.query(
           "INSERT INTO wallet_entries (journal_id, account_id, direction, amount_minor, currency) VALUES ($1, $2, 'debit', $3, 'TRY'), ($1, $4, 'credit', $5, 'TRY')",
           [journalId, driverAccountId, persisted.totalMinor, revenueAccountId, persisted.baseMinor],
@@ -267,15 +269,15 @@ export class PostgresDriverServiceFeeRepository {
         createdEntries = true;
       } else {
         const expectedEntries = persisted.vatMinor > 0 ? 3 : 2;
-        if (Number(entryCount.rows[0].entry_count) !== expectedEntries ||
-          Number(entryCount.rows[0].debit_total) !== persisted.totalMinor ||
-          Number(entryCount.rows[0].credit_total) !== persisted.totalMinor ||
-          Number(entryCount.rows[0].driver_debit_count) !== 1 ||
-          Number(entryCount.rows[0].revenue_credit_count) !== 1 ||
-          Number(entryCount.rows[0].vat_credit_count) !== (persisted.vatMinor > 0 ? 1 : 0) ||
-          Number(entryCount.rows[0].driver_debit_amount) !== persisted.totalMinor ||
-          Number(entryCount.rows[0].revenue_credit_amount) !== persisted.baseMinor ||
-          Number(entryCount.rows[0].vat_credit_amount) !== persisted.vatMinor) {
+        if (Number(entrySummary.entry_count) !== expectedEntries ||
+          Number(entrySummary.debit_total) !== persisted.totalMinor ||
+          Number(entrySummary.credit_total) !== persisted.totalMinor ||
+          Number(entrySummary.driver_debit_count) !== 1 ||
+          Number(entrySummary.revenue_credit_count) !== 1 ||
+          Number(entrySummary.vat_credit_count) !== (persisted.vatMinor > 0 ? 1 : 0) ||
+          Number(entrySummary.driver_debit_amount) !== persisted.totalMinor ||
+          Number(entrySummary.revenue_credit_amount) !== persisted.baseMinor ||
+          Number(entrySummary.vat_credit_amount) !== persisted.vatMinor) {
           throw new Error("Existing driver service fee journal is not balanced with its immutable snapshot.");
         }
       }
