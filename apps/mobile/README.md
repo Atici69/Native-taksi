@@ -118,3 +118,12 @@ flutter run
 - Tutar kuruşa, KDV oranı basis point değerine kayan nokta kullanmadan çevrilir.
 - Sunucunun hesaplama önizlemesi ekranda gösterilir; kayıt backend audit kaydıyla yapılır.
 - Bu ekran ücret tahsil etmez. Kart/nakit/TAG Cüzdan tahsilatı ayrı ödeme entegrasyonu gerektirir.
+
+
+## Uygulama içi bildirim kutusu
+
+- Kimliği doğrulanmış kullanıcı `/v1/notifications` üzerinden kendi bildirim kutusunu görür.
+- Üst menüde okunmamış bildirim sayısı gösterilir; bildirim seçildiğinde `/v1/notifications/:id/read` çağrısı yapılır.
+- Gelen kutusu uygulama açıkken 30 saniyede bir yenilenir; uygulama arka plana geçtiğinde polling durur.
+- Bu özellik uygulama içi bildirim kutusudur; FCM/APNs push teslimatı veya SMS/e-posta sağlayıcısı entegrasyonu değildir.
+- Bilinmeyen bildirim şablonları uydurulmaz; şablon anahtarı okunabilir biçimde gösterilir. Şu an bilinen `ride.request.new` anahtarı çevrilir.

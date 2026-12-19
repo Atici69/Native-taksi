@@ -131,5 +131,11 @@
   "invalidVatRate": "KDV oranı 0 ile 100 arasında olmalıdır.",
   "reasonRequired": "Değişiklik nedeni zorunludur.",
   "serviceFeeVatRequired": "Hizmet bedelini açmak için KDV oranı sıfırdan büyük olmalıdır.",
-  "feeCollectionNotConfigured": "Bu anahtar hizmet bedelinin hesaplanmasını ve yolculuk kaydını yönetir. Karttan, nakitten veya TAG Cüzdan'dan tahsilat henüz bu ekrana bağlı değildir."
+  "feeCollectionNotConfigured": "Bu anahtar hizmet bedelinin hesaplanmasını ve yolculuk kaydını yönetir. Karttan, nakitten veya TAG Cüzdan'dan tahsilat henüz bu ekrana bağlı değildir.",
+  "notificationCenter": "Bildirimler",
+  "noNotifications": "Henüz bildirimin yok.",
+  "notificationsLoadFailed": "Bildirimler yüklenemedi.",
+  "notificationReadFailed": "Bildirim okundu olarak işaretlenemedi.",
+  "markNotificationRead": "Okundu",
+  "newRideRequestNotification": "Yeni taksi çağrısı"
 }

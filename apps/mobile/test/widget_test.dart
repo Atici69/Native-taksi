@@ -197,6 +197,23 @@ class FakeAuthGateway implements AuthGateway {
     return passengerServiceFeeSettings();
   }
 
+  final List<Map<String, dynamic>> testNotifications = [];
+
+  @override
+  Future<List<Map<String, dynamic>>> notifications({int limit = 30}) async =>
+      testNotifications.take(limit).toList(growable: false);
+
+  @override
+  Future<void> markNotificationRead(String notificationId) async {
+    final index = testNotifications.indexWhere((item) => item['id'] == notificationId);
+    if (index >= 0) {
+      testNotifications[index] = {
+        ...testNotifications[index],
+        'readAt': DateTime.utc(2026, 12, 18),
+      };
+    }
+  }
+
   @override
   Future<void> cancelRide(String rideId, {required String reason}) async {
     cancelledRideId = rideId;
@@ -416,6 +433,34 @@ void main() {
     expect(gateway.testMessages, hasLength(1));
     expect(gateway.testMessages.single['originalBody'], 'Merhaba, geliyorum.');
     expect(find.text('Merhaba, geliyorum.'), findsOneWidget);
+  });
+
+  testWidgets('notification center displays inbox items and marks them read', (tester) async {
+    final gateway = FakeAuthGateway();
+    gateway.testNotifications.add({
+      'id': 'notification-1',
+      'templateKey': 'ride.request.new',
+      'language': 'tr',
+      'templateVariables': {'rideId': 'ride-1'},
+      'createdAt': DateTime.utc(2026, 12, 18, 10),
+      'readAt': null,
+    });
+    await tester.pumpWidget(TagTaksiApp(
+      authGateway: gateway,
+      locationGateway: FakeLocationGateway(),
+    ));
+    await tester.pumpAndSettle();
+
+    final notificationsButton = find.byTooltip('Bildirimler');
+    expect(notificationsButton, findsOneWidget);
+    await tester.tap(notificationsButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yeni taksi çağrısı'), findsOneWidget);
+    await tester.tap(find.text('Okundu'));
+    await tester.pumpAndSettle();
+
+    expect(gateway.testNotifications.single['readAt'], isNotNull);
   });
 
   testWidgets('system admin can change passenger service fee settings', (tester) async {

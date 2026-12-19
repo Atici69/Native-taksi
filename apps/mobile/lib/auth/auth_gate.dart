@@ -34,6 +34,8 @@ abstract interface class AuthGateway {
     required int vatRateBps,
     required String reason,
   });
+  Future<List<Map<String, dynamic>>> notifications({int limit = 30});
+  Future<void> markNotificationRead(String notificationId);
   Future<void> cancelRide(String rideId, {required String reason});
   Future<void> setDriverPresence({required bool online, String? vehicleId});
   Future<void> setLocationConsent(bool granted);
@@ -170,6 +172,26 @@ class TagApiAuthGateway implements AuthGateway {
         vatRateBps: vatRateBps,
         reason: reason,
       );
+
+  @override
+  Future<List<Map<String, dynamic>>> notifications({int limit = 30}) async {
+    final response = await client.notifications(limit: limit);
+    final rawNotifications = response['notifications'];
+    if (rawNotifications is! List) {
+      throw const FormatException('Notifications response did not contain a list.');
+    }
+    return rawNotifications.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw const FormatException('Notifications response contains an invalid item.');
+      }
+      return Map<String, dynamic>.from(item);
+    }).toList(growable: false);
+  }
+
+  @override
+  Future<void> markNotificationRead(String notificationId) async {
+    await client.markNotificationRead(notificationId);
+  }
 
   @override
   Future<void> cancelRide(String rideId, {required String reason}) async {

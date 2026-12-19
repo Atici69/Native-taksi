@@ -10,6 +10,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'map/destination_picker.dart';
 import 'messaging/ride_chat_sheet.dart';
 import 'admin/passenger_service_fee_admin_sheet.dart';
+import 'notifications/notification_center_sheet.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -129,6 +130,9 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
   int? _passengerMeterFareMinor;
   PassengerServiceFeeBreakdown? _passengerServiceFee;
   Timer? _passengerRideTimer;
+  Timer? _notificationsTimer;
+  bool _loadingNotifications = false;
+  List<Map<String, dynamic>> _notifications = [];
   bool _changingPresence = false;
   AppMode _mode = AppMode.passenger;
   bool _driverOnline = false;
@@ -162,6 +166,8 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           _currentUserId = userId;
           _isSystemAdmin = isSystemAdmin;
         });
+        _loadNotifications();
+        _startNotificationPolling();
       }
     } catch (_) {
       // The authenticated ride API still enforces participant identity.
@@ -173,14 +179,20 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
     _locationTimer?.cancel();
     _offersTimer?.cancel();
     _passengerRideTimer?.cancel();
+    _notificationsTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused && _driverOnline) {
-      _goOfflineForBackground();
+    if (state == AppLifecycleState.paused) {
+      _notificationsTimer?.cancel();
+      _notificationsTimer = null;
+      if (_driverOnline) _goOfflineForBackground();
+    } else if (state == AppLifecycleState.resumed && _currentUserId != null) {
+      _loadNotifications();
+      _startNotificationPolling();
     }
   }
 
@@ -218,6 +230,15 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: l10n.notificationCenter,
+            onPressed: _openNotificationCenter,
+            icon: Badge(
+              isLabelVisible: _unreadNotificationCount > 0,
+              label: Text(_unreadNotificationCount.toString()),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
           if (_isSystemAdmin)
             IconButton(
               tooltip: l10n.adminPanel,
@@ -595,6 +616,43 @@ class _ModeHomePageState extends State<ModeHomePage> with WidgetsBindingObserver
       });
       _showMessage(AppLocalizations.of(context)!.driverBackgroundOffline);
     }
+  }
+
+  int get _unreadNotificationCount =>
+      _notifications.where((item) => item['readAt'] == null).length;
+
+  void _startNotificationPolling() {
+    _notificationsTimer?.cancel();
+    _notificationsTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _loadNotifications(),
+    );
+  }
+
+  Future<void> _loadNotifications() async {
+    if (_loadingNotifications || _currentUserId == null) return;
+    _loadingNotifications = true;
+    try {
+      final notifications = await widget.gateway.notifications();
+      if (mounted) setState(() => _notifications = notifications);
+    } catch (_) {
+      // The inbox is supplementary; ride requests remain independent of it.
+    } finally {
+      _loadingNotifications = false;
+    }
+  }
+
+  Future<void> _openNotificationCenter() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => NotificationCenterSheet(
+        loadNotifications: widget.gateway.notifications,
+        markRead: widget.gateway.markNotificationRead,
+        onChanged: _loadNotifications,
+      ),
+    );
   }
 
   Future<void> _openPassengerServiceFeeAdmin() async {
